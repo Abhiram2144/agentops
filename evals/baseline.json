@@ -1,0 +1,30 @@
+{
+  "category_accuracy": 0.8,
+  "priority_accuracy": 0.75,
+  "mean_cost_usd": 0.0001,
+  "total_cost_usd": 0.02,
+  "mean_cost_gbp": 0.000079,
+  "p50_latency_s": 2.0,
+  "p95_latency_s": 5.0,
+  "mean_confidence": 0.82,
+  "escalation_rate": 0.1,
+  "error_rate": 0.0,
+  "n_tickets": 200,
+  "per_category_accuracy": {
+    "billing": 0.8,
+    "technical": 0.8,
+    "shipping": 0.8,
+    "returns": 0.8,
+    "general": 0.8,
+    "abuse": 0.8
+  },
+  "per_priority_accuracy": {
+    "low": 0.75,
+    "medium": 0.75,
+    "high": 0.75,
+    "urgent": 0.75
+  },
+  "prompt_version": "v1",
+  "model": "gpt-4o-mini",
+  "timestamp": "2026-01-01T00:00:00+00:00"
+}
