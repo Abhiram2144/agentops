@@ -1,0 +1,875 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AgentOps — Review Queue</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=DM+Serif+Display&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg:       #f5f3ee;
+  --surface:  #ffffff;
+  --surface2: #edebe5;
+  --border:   rgba(0,0,0,.09);
+  --teal:     #0d7a6c;
+  --teal-lt:  rgba(13,122,108,.08);
+  --teal-mid: rgba(13,122,108,.18);
+  --amber:    #c46218;
+  --amber-lt: rgba(196,98,24,.08);
+  --amber-mid:rgba(196,98,24,.18);
+  --green:    #2a6e3f;
+  --green-lt: rgba(42,110,63,.08);
+  --red:      #9e2b2b;
+  --red-lt:   rgba(158,43,43,.07);
+  --blue:     #1e4a8a;
+  --blue-lt:  rgba(30,74,138,.08);
+  --text:     #1a1918;
+  --sub:      #48473f;
+  --muted:    #878670;
+  --F-b: 'Manrope', sans-serif;
+  --F-d: 'DM Serif Display', serif;
+  --F-m: 'JetBrains Mono', monospace;
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; }
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--F-b);
+  font-size: 17px;
+  line-height: 1.6;
+  overflow: hidden;
+}
+
+/* ── NAV ── */
+.nav {
+  position: fixed; inset: 0 0 auto 0; z-index: 100;
+  height: 62px;
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 0 2.25rem;
+  background: var(--surface);
+  border-bottom: 2.5px solid var(--amber);
+  box-shadow: 0 2px 16px rgba(0,0,0,.06);
+}
+.nav-brand { font-family: var(--F-d); font-size: 1.55rem; color: var(--text); text-decoration: none; display: flex; align-items: center; gap: .55rem; }
+.nav-dot   { width: 10px; height: 10px; border-radius: 50%; background: var(--amber); flex-shrink: 0; }
+.nav-links { display: flex; gap: 2.25rem; align-items: center; }
+.nl { font-family: var(--F-m); font-size: .75rem; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); text-decoration: none; font-weight: 500; transition: color .2s; padding-bottom: 3px; border-bottom: 2px solid transparent; }
+.nl:hover { color: var(--teal); }
+.nl.active { color: var(--amber); border-bottom-color: var(--amber); }
+.nav-user { font-family: var(--F-m); font-size: .72rem; color: var(--muted); display: flex; align-items: center; gap: .5rem; }
+.nav-email { color: var(--sub); }
+.btn-logout { background: none; border: 1.5px solid var(--border); border-radius: 6px; padding: .2rem .65rem; font-family: var(--F-m); font-size: .68rem; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); cursor: pointer; transition: all .2s; }
+.btn-logout:hover { border-color: var(--red); color: var(--red); }
+
+/* ── LAYOUT ── */
+.app-shell {
+  display: flex;
+  height: calc(100vh - 62px);
+  margin-top: 62px;
+}
+
+/* ── AUTH OVERLAY ── */
+.auth-overlay {
+  position: fixed; inset: 0; z-index: 200;
+  background: var(--bg);
+  display: flex; align-items: center; justify-content: center;
+}
+.auth-overlay.hidden { display: none; }
+.auth-card {
+  background: var(--surface);
+  border: 1.5px solid var(--border);
+  border-radius: 18px;
+  padding: 2.5rem 2.75rem;
+  width: 100%; max-width: 420px;
+  box-shadow: 0 8px 40px rgba(0,0,0,.08);
+}
+.auth-title { font-family: var(--F-d); font-size: 1.8rem; color: var(--text); margin-bottom: .3rem; }
+.auth-sub { font-size: .9rem; color: var(--muted); margin-bottom: 1.75rem; }
+.auth-label { display: block; font-size: .8rem; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--sub); margin-bottom: .4rem; }
+.auth-input {
+  width: 100%; padding: .75rem 1rem; font-size: 1rem; font-family: var(--F-b);
+  border: 1.5px solid var(--border); border-radius: 10px; background: var(--bg);
+  color: var(--text); outline: none; transition: border-color .2s;
+  margin-bottom: 1.1rem;
+}
+.auth-input:focus { border-color: var(--teal); }
+.auth-tabs { display: flex; gap: 0; margin-bottom: 1.5rem; border: 1.5px solid var(--border); border-radius: 10px; overflow: hidden; }
+.auth-tab { flex: 1; padding: .6rem; text-align: center; font-size: .82rem; font-weight: 600; cursor: pointer; background: none; border: none; color: var(--muted); transition: all .2s; font-family: var(--F-b); }
+.auth-tab.active { background: var(--teal); color: #fff; }
+.btn-auth { width: 100%; padding: .85rem; background: var(--teal); color: #fff; border: none; border-radius: 10px; font-size: 1rem; font-weight: 700; font-family: var(--F-b); cursor: pointer; transition: opacity .2s; }
+.btn-auth:hover { opacity: .88; }
+.auth-err { font-size: .85rem; color: var(--red); margin-top: .5rem; display: none; }
+.auth-err.show { display: block; }
+
+/* ── QUEUE SIDEBAR ── */
+.sidebar {
+  width: 360px; min-width: 320px;
+  background: var(--surface);
+  border-right: 1.5px solid var(--border);
+  display: flex; flex-direction: column;
+  overflow: hidden;
+  min-height: 0;
+}
+.sidebar-head {
+  padding: 1.4rem 1.5rem 1rem;
+  border-bottom: 1.5px solid var(--border);
+  flex-shrink: 0;
+}
+.sidebar-title {
+  font-family: var(--F-d); font-size: 1.35rem; color: var(--text);
+  display: flex; align-items: center; gap: .6rem;
+}
+.queue-count {
+  font-family: var(--F-m); font-size: .7rem; background: var(--amber-lt); color: var(--amber);
+  border: 1.5px solid var(--amber-mid); border-radius: 20px; padding: .1rem .55rem;
+}
+.sidebar-sub { font-size: .82rem; color: var(--muted); margin-top: .2rem; }
+.sidebar-filter {
+  display: flex; gap: .4rem; padding: .75rem 1.5rem;
+  border-bottom: 1.5px solid var(--border); flex-shrink: 0;
+}
+.fchip {
+  font-family: var(--F-m); font-size: .68rem; letter-spacing: .07em; text-transform: uppercase;
+  padding: .3rem .7rem; border-radius: 20px; border: 1.5px solid var(--border);
+  background: none; color: var(--muted); cursor: pointer; transition: all .18s;
+}
+.fchip:hover { border-color: var(--teal); color: var(--teal); }
+.fchip.on { background: var(--teal); color: #fff; border-color: var(--teal); }
+.queue-list { overflow-y: auto; flex: 1; padding: .5rem 0; }
+.queue-empty {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  height: 100%; color: var(--muted); gap: .6rem; padding: 2rem;
+  text-align: center;
+}
+.queue-empty-icon { font-size: 2rem; opacity: .4; }
+.queue-empty-text { font-size: .9rem; }
+
+/* ── TICKET CARD ── */
+.tcard {
+  margin: 0 .75rem .4rem;
+  padding: 1rem 1.1rem;
+  border: 1.5px solid var(--border);
+  border-radius: 12px;
+  cursor: pointer;
+  transition: all .18s;
+  background: var(--surface);
+}
+.tcard:hover { border-color: var(--teal-mid); background: var(--teal-lt); }
+.tcard.active { border-color: var(--teal); background: var(--teal-lt); }
+.tcard.resolved { opacity: .55; }
+.tcard-top { display: flex; align-items: flex-start; justify-content: space-between; gap: .5rem; }
+.tcard-subject { font-weight: 600; font-size: .95rem; color: var(--text); line-height: 1.4; flex: 1; }
+.tcard-badges { display: flex; gap: .3rem; flex-shrink: 0; flex-wrap: wrap; justify-content: flex-end; }
+.badge {
+  font-family: var(--F-m); font-size: .62rem; letter-spacing: .07em; text-transform: uppercase;
+  padding: .15rem .5rem; border-radius: 20px; font-weight: 500;
+}
+.b-human  { background: var(--amber-lt); color: var(--amber); border: 1px solid var(--amber-mid); }
+.b-resolved { background: var(--green-lt); color: var(--green); border: 1px solid rgba(42,110,63,.2); }
+.b-classified { background: var(--blue-lt); color: var(--blue); border: 1px solid rgba(30,74,138,.2); }
+.b-critical { background: var(--red-lt); color: var(--red); border: 1px solid rgba(158,43,43,.15); }
+.b-high  { background: var(--amber-lt); color: var(--amber); border: 1px solid var(--amber-mid); }
+.b-medium { background: var(--blue-lt); color: var(--blue); border: 1px solid rgba(30,74,138,.2); }
+.b-low { background: var(--surface2); color: var(--muted); border: 1px solid var(--border); }
+.b-cat { background: var(--teal-lt); color: var(--teal); border: 1px solid var(--teal-mid); }
+.tcard-reason { font-size: .82rem; color: var(--muted); margin-top: .35rem; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.tcard-meta { display: flex; gap: .6rem; align-items: center; margin-top: .5rem; }
+.tcard-time { font-family: var(--F-m); font-size: .68rem; color: var(--muted); }
+
+/* ── DETAIL PANEL ── */
+.detail {
+  flex: 1;
+  position: relative;
+  overflow: hidden;
+  background: var(--bg);
+  min-width: 0;
+}
+.detail-empty {
+  position: absolute; inset: 0;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  color: var(--muted); gap: .8rem;
+}
+.detail-empty-icon { font-size: 3rem; opacity: .25; }
+.detail-empty-text { font-size: 1rem; }
+.detail-empty-sub { font-size: .85rem; color: var(--muted); opacity: .7; }
+
+.detail-content {
+  display: none;
+  position: absolute; inset: 0;
+  flex-direction: column;
+  overflow: hidden;
+}
+.detail-content.show { display: flex; }
+
+/* Detail header */
+.detail-header {
+  padding: 1.25rem 2rem 1rem;
+  background: var(--surface);
+  border-bottom: 1.5px solid var(--border);
+  flex-shrink: 0;
+}
+.detail-subject { font-family: var(--F-d); font-size: 1.4rem; color: var(--text); line-height: 1.3; margin-bottom: .5rem; word-break: break-word; }
+.detail-meta-row { display: flex; gap: .5rem; flex-wrap: wrap; align-items: center; }
+.detail-ticket-id { font-family: var(--F-m); font-size: .7rem; color: var(--muted); letter-spacing: .05em; }
+
+/* Detail body — scrollable */
+.detail-body {
+  flex: 1;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 1.5rem 2rem 2rem;
+  display: flex; flex-direction: column; gap: 1.25rem;
+}
+
+/* Sections */
+.section {
+  background: var(--surface);
+  border: 1.5px solid var(--border);
+  border-radius: 14px;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+.section-head {
+  display: flex; align-items: center; gap: .55rem;
+  padding: .85rem 1.25rem;
+  border-bottom: 1.5px solid var(--border);
+  background: var(--surface2);
+}
+.section-title {
+  font-family: var(--F-m); font-size: .72rem; letter-spacing: .1em; text-transform: uppercase;
+  color: var(--sub); font-weight: 600;
+}
+.section-body { padding: 1rem 1.25rem; }
+
+/* Customer message */
+.cust-msg {
+  font-size: .95rem; color: var(--text); line-height: 1.7;
+  white-space: pre-wrap; overflow-wrap: break-word; word-break: break-word;
+}
+
+/* Agent trace */
+.trace-list { display: flex; flex-direction: column; gap: .5rem; }
+.trace-item {
+  display: flex; align-items: flex-start; gap: .75rem;
+  padding: .65rem .9rem;
+  border-radius: 10px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  min-width: 0;
+}
+.trace-icon { font-size: 1rem; flex-shrink: 0; margin-top: .15rem; }
+.trace-body { flex: 1; min-width: 0; }
+.trace-label { font-family: var(--F-m); font-size: .73rem; font-weight: 600; color: var(--sub); letter-spacing: .04em; }
+.trace-detail { font-size: .82rem; color: var(--muted); margin-top: .2rem; overflow-wrap: break-word; word-break: break-word; }
+.trace-esc { border-color: var(--amber-mid); background: var(--amber-lt); }
+.trace-esc .trace-label { color: var(--amber); }
+
+/* Confidence bar */
+.conf-row { display: flex; align-items: center; gap: 1rem; }
+.conf-bar-wrap { flex: 1; height: 8px; background: var(--surface2); border-radius: 20px; overflow: hidden; }
+.conf-bar { height: 100%; border-radius: 20px; background: var(--teal); transition: width .4s ease; }
+.conf-num { font-family: var(--F-m); font-size: .82rem; font-weight: 600; color: var(--sub); width: 42px; text-align: right; }
+
+/* Reply editor */
+.reply-editor {
+  width: 100%;
+  min-height: 140px;
+  padding: 1rem 1.1rem;
+  font-family: var(--F-b);
+  font-size: 1rem;
+  line-height: 1.65;
+  color: var(--text);
+  background: var(--bg);
+  border: none;
+  outline: none;
+  resize: vertical;
+}
+.reply-editor:focus { background: #fff; }
+.reply-toolbar {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: .6rem 1.1rem;
+  border-top: 1.5px solid var(--border);
+  background: var(--surface2);
+  gap: 1rem;
+}
+.reply-hint { font-size: .78rem; color: var(--muted); }
+
+/* Action bar */
+.action-bar {
+  padding: 1.2rem 2rem;
+  background: var(--surface);
+  border-top: 1.5px solid var(--border);
+  display: flex; gap: .75rem; align-items: center;
+  flex-shrink: 0;
+}
+.btn-resolve {
+  padding: .75rem 1.5rem; border-radius: 10px; border: none;
+  background: var(--teal); color: #fff;
+  font-family: var(--F-b); font-size: .95rem; font-weight: 700;
+  cursor: pointer; transition: opacity .2s;
+  display: flex; align-items: center; gap: .4rem;
+}
+.btn-resolve:hover { opacity: .88; }
+.btn-resolve:disabled { opacity: .4; cursor: not-allowed; }
+.btn-close {
+  padding: .75rem 1.25rem; border-radius: 10px;
+  background: none; border: 1.5px solid var(--border);
+  color: var(--sub); font-family: var(--F-b); font-size: .95rem; font-weight: 600;
+  cursor: pointer; transition: all .2s;
+}
+.btn-close:hover { border-color: var(--amber); color: var(--amber); }
+.btn-close:disabled { opacity: .4; cursor: not-allowed; }
+.btn-requeue {
+  padding: .75rem 1.25rem; border-radius: 10px;
+  background: none; border: 1.5px solid var(--border);
+  color: var(--muted); font-family: var(--F-b); font-size: .95rem; font-weight: 500;
+  cursor: pointer; transition: all .2s; margin-left: auto;
+}
+.btn-requeue:hover { border-color: var(--muted); color: var(--sub); }
+.action-status { font-size: .85rem; color: var(--muted); flex: 1; text-align: center; }
+.action-status.ok  { color: var(--green); }
+.action-status.err { color: var(--red); }
+
+/* Resolved banner */
+.resolved-banner {
+  display: none;
+  align-items: center; gap: .6rem;
+  padding: .75rem 1.25rem;
+  background: var(--green-lt);
+  border: 1.5px solid rgba(42,110,63,.2);
+  border-radius: 10px;
+  color: var(--green);
+  font-weight: 600; font-size: .95rem;
+}
+.resolved-banner.show { display: flex; }
+
+/* Info grid */
+.info-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: .6rem; }
+.info-cell { background: var(--surface2); border: 1.5px solid var(--border); border-radius: 10px; padding: .7rem 1rem; }
+.info-label { font-family: var(--F-m); font-size: .65rem; letter-spacing: .09em; text-transform: uppercase; color: var(--muted); margin-bottom: .3rem; }
+.info-value { font-size: .9rem; color: var(--text); font-weight: 700; overflow-wrap: break-word; word-break: break-all; }
+.info-value.mono { font-family: var(--F-m); font-size: .8rem; letter-spacing: .03em; }
+
+/* Scrollbar */
+::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: rgba(0,0,0,.12); border-radius: 3px; }
+</style>
+</head>
+<body>
+
+<!-- AUTH OVERLAY -->
+<div class="auth-overlay" id="authOverlay">
+  <div class="auth-card">
+    <div class="auth-title">Human Review</div>
+    <div class="auth-sub">Sign in to access the review queue</div>
+    <div class="auth-tabs">
+      <button class="auth-tab active" id="tabLogin" onclick="switchTab('login')">Sign In</button>
+      <button class="auth-tab" id="tabReg" onclick="switchTab('register')">Register</button>
+    </div>
+    <label class="auth-label">Email</label>
+    <input class="auth-input" id="authEmail" type="email" placeholder="you@example.com" autocomplete="email">
+    <label class="auth-label">Password</label>
+    <input class="auth-input" id="authPass" type="password" placeholder="••••••••" autocomplete="current-password">
+    <button class="btn-auth" id="btnAuth" onclick="doAuth()">Sign In</button>
+    <div class="auth-err" id="authErr"></div>
+  </div>
+</div>
+
+<!-- NAV -->
+<nav class="nav">
+  <a href="/" class="nav-brand"><div class="nav-dot"></div>AgentOps</a>
+  <div class="nav-links">
+    <a href="/" class="nl">Try It</a>
+    <a href="/explain.html" class="nl">Architecture</a>
+    <a href="/review.html" class="nl active">Review Queue</a>
+  </div>
+  <div class="nav-user" id="navUser" style="display:none">
+    <span class="nav-email" id="navEmail"></span>
+    <button class="btn-logout" onclick="clearAuth()">Sign out</button>
+  </div>
+</nav>
+
+<!-- APP SHELL -->
+<div class="app-shell">
+
+  <!-- SIDEBAR -->
+  <aside class="sidebar">
+    <div class="sidebar-head">
+      <div class="sidebar-title">
+        Inbox
+        <span class="queue-count" id="queueCount">0</span>
+      </div>
+      <div class="sidebar-sub">Tickets requiring human review</div>
+    </div>
+    <div class="sidebar-filter">
+      <button class="fchip on" id="fAll" onclick="setFilter('all')">All</button>
+      <button class="fchip" id="fPending" onclick="setFilter('human_review')">Pending</button>
+      <button class="fchip" id="fResolved" onclick="setFilter('resolved')">Resolved</button>
+    </div>
+    <div class="queue-list" id="queueList">
+      <div class="queue-empty">
+        <div class="queue-empty-icon">📭</div>
+        <div class="queue-empty-text">Loading queue…</div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- DETAIL PANEL -->
+  <main class="detail" id="detailPanel">
+
+    <!-- Empty state -->
+    <div class="detail-empty" id="detailEmpty">
+      <div class="detail-empty-icon">🗂️</div>
+      <div class="detail-empty-text">Select a ticket to review</div>
+      <div class="detail-empty-sub">Escalated tickets appear in the queue on the left</div>
+    </div>
+
+    <!-- Ticket detail -->
+    <div class="detail-content" id="detailContent">
+
+      <div class="detail-header">
+        <div class="detail-subject" id="dSubject"></div>
+        <div class="detail-meta-row" id="dMetaRow"></div>
+        <div class="detail-ticket-id" id="dTicketId" style="margin-top:.5rem"></div>
+      </div>
+
+      <div class="detail-body">
+
+        <!-- Customer info -->
+        <div class="section" id="customerSection">
+          <div class="section-head">
+            <span>👤</span>
+            <span class="section-title">Customer</span>
+          </div>
+          <div class="section-body" id="dCustomer"></div>
+        </div>
+
+        <!-- Order details -->
+        <div class="section" id="orderSection" style="display:none">
+          <div class="section-head">
+            <span>📦</span>
+            <span class="section-title">Order Details</span>
+          </div>
+          <div class="section-body" id="dOrder"></div>
+        </div>
+
+        <!-- Customer message -->
+        <div class="section">
+          <div class="section-head">
+            <span>✉️</span>
+            <span class="section-title">Customer Message</span>
+          </div>
+          <div class="section-body">
+            <div class="cust-msg" id="dBody"></div>
+          </div>
+        </div>
+
+        <!-- Agent trace -->
+        <div class="section">
+          <div class="section-head">
+            <span>🤖</span>
+            <span class="section-title">Agent Analysis</span>
+          </div>
+          <div class="section-body">
+            <div class="trace-list" id="dTrace"></div>
+            <div style="margin-top:1rem">
+              <div style="font-size:.8rem;font-weight:600;color:var(--sub);letter-spacing:.04em;text-transform:uppercase;margin-bottom:.5rem">Agent Confidence</div>
+              <div class="conf-row">
+                <div class="conf-bar-wrap"><div class="conf-bar" id="dConfBar" style="width:0%"></div></div>
+                <div class="conf-num" id="dConfNum">—</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Reply editor -->
+        <div class="section" id="replySection">
+          <div class="section-head">
+            <span>✍️</span>
+            <span class="section-title">Reply to Customer</span>
+          </div>
+          <textarea class="reply-editor" id="replyEditor" placeholder="Write your reply to the customer…"></textarea>
+          <div class="reply-toolbar">
+            <span class="reply-hint" id="replyHint">AI-drafted reply loaded — review and edit before sending.</span>
+            <div class="resolved-banner" id="resolvedBanner">
+              <span>✓</span> Ticket resolved
+            </div>
+          </div>
+        </div>
+
+      </div><!-- /detail-body -->
+
+      <!-- Action bar -->
+      <div class="action-bar">
+        <button class="btn-resolve" id="btnResolve" onclick="resolveTicket()">
+          <span>✓</span> Send &amp; Resolve
+        </button>
+        <button class="btn-close" id="btnClose" onclick="closeTicket()">Close Without Reply</button>
+        <span class="action-status" id="actionStatus"></span>
+        <button class="btn-requeue" id="btnRequeue" onclick="requeueTicket()">↩ Return to Queue</button>
+      </div>
+
+    </div><!-- /detail-content -->
+  </main>
+
+</div>
+
+<script>
+/* ── STATE ── */
+let token = null, userEmail = null;
+let tickets = [];          // all fetched tickets
+let activeFilter = 'all';
+let activeTicketId = null;
+let saving = false;
+
+/* ── AUTH ── */
+function loadAuth() {
+  token = localStorage.getItem('ao_token');
+  userEmail = localStorage.getItem('ao_email');
+  if (token) showApp();
+  else showAuthOverlay();
+}
+function showApp() {
+  document.getElementById('authOverlay').classList.add('hidden');
+  document.getElementById('navUser').style.display = 'flex';
+  document.getElementById('navEmail').textContent = userEmail || '';
+  loadQueue();
+}
+function showAuthOverlay() {
+  document.getElementById('authOverlay').classList.remove('hidden');
+}
+function clearAuth() {
+  localStorage.removeItem('ao_token');
+  localStorage.removeItem('ao_email');
+  token = null; userEmail = null;
+  tickets = []; activeTicketId = null;
+  renderQueue();
+  showAuthOverlay();
+}
+
+let authMode = 'login';
+function switchTab(mode) {
+  authMode = mode;
+  document.getElementById('tabLogin').classList.toggle('active', mode === 'login');
+  document.getElementById('tabReg').classList.toggle('active', mode === 'register');
+  document.getElementById('btnAuth').textContent = mode === 'login' ? 'Sign In' : 'Create Account';
+  document.getElementById('authErr').classList.remove('show');
+}
+async function doAuth() {
+  const email = document.getElementById('authEmail').value.trim();
+  const pass  = document.getElementById('authPass').value;
+  const errEl = document.getElementById('authErr');
+  errEl.classList.remove('show');
+  if (!email || !pass) { errEl.textContent = 'Please fill in all fields.'; errEl.classList.add('show'); return; }
+  const url = authMode === 'login' ? '/api/v1/auth/login' : '/api/v1/auth/register';
+  try {
+    const r = await fetch(url, {
+      method: 'POST', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({ email, password: pass }),
+    });
+    const d = await r.json();
+    if (!r.ok) { errEl.textContent = d.detail || 'Authentication failed.'; errEl.classList.add('show'); return; }
+    token = d.access_token; userEmail = email;
+    localStorage.setItem('ao_token', token);
+    localStorage.setItem('ao_email', email);
+    showApp();
+  } catch (e) {
+    errEl.textContent = 'Network error. Is the server running?'; errEl.classList.add('show');
+  }
+}
+document.getElementById('authEmail').addEventListener('keydown', e => { if (e.key === 'Enter') document.getElementById('authPass').focus(); });
+document.getElementById('authPass').addEventListener('keydown', e => { if (e.key === 'Enter') doAuth(); });
+
+/* ── QUEUE LOADING ── */
+async function loadQueue() {
+  try {
+    const r = await fetch('/api/v1/queue/tickets', { headers: { 'Authorization': `Bearer ${token}` } });
+    if (r.status === 401) { clearAuth(); return; }
+    tickets = await r.json();
+    renderQueue();
+    updateCount();
+  } catch (e) {
+    console.error('loadQueue failed', e);
+  }
+}
+
+function updateCount() {
+  const pending = tickets.filter(t => t.status === 'human_review').length;
+  document.getElementById('queueCount').textContent = pending;
+}
+
+/* ── FILTER ── */
+function setFilter(f) {
+  activeFilter = f;
+  ['fAll','fPending','fResolved'].forEach(id => document.getElementById(id).classList.remove('on'));
+  const map = { all: 'fAll', human_review: 'fPending', resolved: 'fResolved' };
+  document.getElementById(map[f]).classList.add('on');
+  renderQueue();
+}
+
+/* ── RENDER QUEUE ── */
+function renderQueue() {
+  const list = document.getElementById('queueList');
+  let visible = tickets;
+  if (activeFilter === 'human_review') visible = tickets.filter(t => t.status === 'human_review');
+  if (activeFilter === 'resolved')    visible = tickets.filter(t => t.status === 'resolved' || t.status === 'closed');
+
+  if (visible.length === 0) {
+    list.innerHTML = `<div class="queue-empty">
+      <div class="queue-empty-icon">${activeFilter === 'resolved' ? '✅' : '📭'}</div>
+      <div class="queue-empty-text">${activeFilter === 'resolved' ? 'No resolved tickets yet' : 'Queue is empty'}</div>
+    </div>`;
+    return;
+  }
+
+  list.innerHTML = visible.map(t => {
+    const meta = t.agent_metadata || {};
+    const isResolved = t.status === 'resolved' || t.status === 'closed';
+    const priClass = `b-${t.priority || 'low'}`;
+    return `<div class="tcard${isResolved ? ' resolved' : ''}${t.id === activeTicketId ? ' active' : ''}" onclick="openTicket('${t.id}')">
+      <div class="tcard-top">
+        <div class="tcard-subject">${esc(t.subject)}</div>
+        <div class="tcard-badges">
+          ${t.priority ? `<span class="badge ${priClass}">${t.priority}</span>` : ''}
+          ${t.category ? `<span class="badge b-cat">${t.category}</span>` : ''}
+          <span class="badge ${isResolved ? 'b-resolved' : 'b-human'}">${isResolved ? 'Resolved' : 'Pending'}</span>
+        </div>
+      </div>
+      ${meta.escalation_reason ? `<div class="tcard-reason">${esc(meta.escalation_reason)}</div>` : ''}
+      <div class="tcard-meta">
+        <span class="tcard-time">${relativeTime(t.created_at)}</span>
+        ${meta.confidence != null ? `<span class="badge b-low">${Math.round(meta.confidence * 100)}% conf</span>` : ''}
+      </div>
+    </div>`;
+  }).join('');
+}
+
+/* ── OPEN TICKET ── */
+function openTicket(id) {
+  activeTicketId = id;
+  const t = tickets.find(x => x.id === id);
+  if (!t) return;
+  renderQueue(); // re-render to highlight active
+
+  const meta = t.agent_metadata || {};
+  const isResolved = t.status === 'resolved' || t.status === 'closed';
+
+  document.getElementById('detailEmpty').style.display = 'none';
+  document.getElementById('detailContent').classList.add('show');
+
+  // Header
+  document.getElementById('dSubject').textContent = t.subject;
+  document.getElementById('dTicketId').textContent = '';
+
+  const metaRow = document.getElementById('dMetaRow');
+  const badges = [];
+  if (t.status) badges.push(`<span class="badge ${t.status === 'human_review' ? 'b-human' : 'b-resolved'}">${t.status.replace('_',' ')}</span>`);
+  if (t.priority) badges.push(`<span class="badge b-${t.priority}">${t.priority}</span>`);
+  if (t.category) badges.push(`<span class="badge b-cat">${t.category}</span>`);
+  if (t.sentiment) badges.push(`<span class="badge b-low">${t.sentiment}</span>`);
+  metaRow.innerHTML = badges.join('');
+
+  // Customer info
+  const customerEl = document.getElementById('dCustomer');
+  customerEl.innerHTML = `<div class="info-grid">
+    <div class="info-cell"><div class="info-label">Email</div><div class="info-value">${esc(t.customer_email || '—')}</div></div>
+    <div class="info-cell"><div class="info-label">Submitted</div><div class="info-value">${new Date(t.created_at).toLocaleString()}</div></div>
+    <div class="info-cell"><div class="info-label">Ticket ID</div><div class="info-value mono">${String(t.id).slice(0,8).toUpperCase()}</div></div>
+  </div>`;
+
+  // Order details
+  const orderSection = document.getElementById('orderSection');
+  const orderEl = document.getElementById('dOrder');
+  const orderData = (meta.tool_results || {}).lookup_order;
+  if (orderData && orderData.status !== 'not_found') {
+    orderSection.style.display = '';
+    const rows = [
+      ['Order #',    orderData.order_number || orderData.order_id],
+      ['Status',     orderData.status],
+      ['Carrier',    orderData.carrier],
+      ['Tracking',   orderData.tracking],
+      ['Total',      orderData.total_amount != null ? `$${Number(orderData.total_amount).toFixed(2)}` : null],
+      ['Placed',     orderData.placed_at ? new Date(orderData.placed_at).toLocaleDateString() : null],
+      ['ETA',        orderData.eta],
+      ['Delivered',  orderData.delivered_at ? new Date(orderData.delivered_at).toLocaleDateString() : null],
+    ].filter(([, v]) => v != null);
+    orderEl.innerHTML = `<div class="info-grid">${rows.map(([k,v]) =>
+      `<div class="info-cell"><div class="info-label">${esc(k)}</div><div class="info-value mono">${esc(String(v))}</div></div>`
+    ).join('')}</div>` +
+    (orderData.items ? `<div style="margin-top:.75rem;font-size:.85rem;color:var(--sub)"><strong>Items:</strong> ${esc(JSON.stringify(orderData.items))}</div>` : '') +
+    (orderData.notes ? `<div style="margin-top:.4rem;font-size:.85rem;color:var(--muted)"><strong>Notes:</strong> ${esc(orderData.notes)}</div>` : '');
+  } else {
+    orderSection.style.display = 'none';
+  }
+
+  // Customer message
+  document.getElementById('dBody').textContent = t.body;
+
+  // Agent trace
+  const traceEl = document.getElementById('dTrace');
+  const traceItems = [];
+  if (meta.summary) {
+    traceItems.push(`<div class="trace-item"><div class="trace-icon">📋</div><div class="trace-body"><div class="trace-label">Summary</div><div class="trace-detail">${esc(meta.summary)}</div></div></div>`);
+  }
+  if (meta.escalation_reason) {
+    traceItems.push(`<div class="trace-item trace-esc"><div class="trace-icon">⚠️</div><div class="trace-body"><div class="trace-label">Escalation Reason</div><div class="trace-detail">${esc(meta.escalation_reason)}</div></div></div>`);
+  }
+  if (meta.urgency) {
+    traceItems.push(`<div class="trace-item"><div class="trace-icon">⏱️</div><div class="trace-body"><div class="trace-label">Urgency</div><div class="trace-detail">${esc(meta.urgency)}</div></div></div>`);
+  }
+  if (meta.model) {
+    const cost = meta.cost_usd != null ? ` · $${Number(meta.cost_usd).toFixed(4)} cost` : '';
+    const tokens = meta.input_tokens != null ? ` · ${meta.input_tokens + (meta.output_tokens||0)} tokens` : '';
+    traceItems.push(`<div class="trace-item"><div class="trace-icon">⚙️</div><div class="trace-body"><div class="trace-label">Model</div><div class="trace-detail">${esc(meta.model)}${tokens}${cost}</div></div></div>`);
+  }
+  traceEl.innerHTML = traceItems.length ? traceItems.join('') : '<div style="color:var(--muted);font-size:.88rem">No agent trace available.</div>';
+
+  // Confidence bar
+  if (meta.confidence != null) {
+    const pct = Math.round(meta.confidence * 100);
+    document.getElementById('dConfBar').style.width = `${pct}%`;
+    document.getElementById('dConfBar').style.background = pct >= 75 ? 'var(--teal)' : pct >= 50 ? 'var(--amber)' : 'var(--red)';
+    document.getElementById('dConfNum').textContent = `${pct}%`;
+  } else {
+    document.getElementById('dConfBar').style.width = '0%';
+    document.getElementById('dConfNum').textContent = '—';
+  }
+
+  // Reply editor
+  const editor = document.getElementById('replyEditor');
+  editor.value = t.draft_reply || '';
+  document.getElementById('replyHint').textContent = t.draft_reply
+    ? 'AI-drafted reply loaded — review and edit before sending.'
+    : 'No AI draft available — write your reply below.';
+
+  // Resolved state
+  const resolvedBanner = document.getElementById('resolvedBanner');
+  const btnResolve = document.getElementById('btnResolve');
+  const btnClose = document.getElementById('btnClose');
+  const btnRequeue = document.getElementById('btnRequeue');
+
+  if (isResolved) {
+    resolvedBanner.classList.add('show');
+    editor.disabled = true;
+    btnResolve.disabled = true;
+    btnClose.disabled = true;
+    btnRequeue.style.display = 'none';
+  } else {
+    resolvedBanner.classList.remove('show');
+    editor.disabled = false;
+    btnResolve.disabled = false;
+    btnClose.disabled = false;
+    btnRequeue.style.display = '';
+  }
+
+  document.getElementById('actionStatus').textContent = '';
+  document.getElementById('actionStatus').className = 'action-status';
+}
+
+/* ── ACTIONS ── */
+async function patchTicket(id, payload) {
+  const r = await fetch(`/api/v1/queue/tickets/${id}`, {
+    method: 'PATCH',
+    headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  if (r.status === 401) { clearAuth(); throw new Error('Unauthorized'); }
+  if (!r.ok) { const d = await r.json().catch(() => ({})); throw new Error(d.detail || `Error ${r.status}`); }
+  return r.json();
+}
+
+async function resolveTicket() {
+  if (saving || !activeTicketId) return;
+  const reply = document.getElementById('replyEditor').value.trim();
+  if (!reply) {
+    setActionStatus('Please write a reply before sending.', 'err'); return;
+  }
+  saving = true;
+  setActionStatus('Sending reply…', '');
+  try {
+    const updated = await patchTicket(activeTicketId, { status: 'resolved', draft_reply: reply });
+    // Update local copy
+    const idx = tickets.findIndex(t => t.id === activeTicketId);
+    if (idx >= 0) tickets[idx] = { ...tickets[idx], ...updated };
+    setActionStatus('Reply sent — ticket resolved.', 'ok');
+    renderQueue(); updateCount();
+    openTicket(activeTicketId);
+  } catch (e) {
+    setActionStatus(e.message, 'err');
+  } finally {
+    saving = false;
+  }
+}
+
+async function closeTicket() {
+  if (saving || !activeTicketId) return;
+  saving = true;
+  setActionStatus('Closing ticket…', '');
+  try {
+    const updated = await patchTicket(activeTicketId, { status: 'closed' });
+    const idx = tickets.findIndex(t => t.id === activeTicketId);
+    if (idx >= 0) tickets[idx] = { ...tickets[idx], ...updated };
+    setActionStatus('Ticket closed.', 'ok');
+    renderQueue(); updateCount();
+    openTicket(activeTicketId);
+  } catch (e) {
+    setActionStatus(e.message, 'err');
+  } finally {
+    saving = false;
+  }
+}
+
+async function requeueTicket() {
+  if (saving || !activeTicketId) return;
+  saving = true;
+  setActionStatus('Saving draft…', '');
+  try {
+    const reply = document.getElementById('replyEditor').value.trim();
+    const payload = reply ? { draft_reply: reply } : {};
+    const updated = await patchTicket(activeTicketId, payload);
+    const idx = tickets.findIndex(t => t.id === activeTicketId);
+    if (idx >= 0) tickets[idx] = { ...tickets[idx], ...updated };
+    setActionStatus('Draft saved — ticket stays in queue.', 'ok');
+    renderQueue();
+  } catch (e) {
+    setActionStatus(e.message, 'err');
+  } finally {
+    saving = false;
+  }
+}
+
+function setActionStatus(msg, type) {
+  const el = document.getElementById('actionStatus');
+  el.textContent = msg;
+  el.className = `action-status${type ? ' '+type : ''}`;
+}
+
+/* ── HELPERS ── */
+function esc(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+function relativeTime(iso) {
+  const diff = Date.now() - new Date(iso).getTime();
+  const mins = Math.floor(diff / 60000);
+  if (mins < 1) return 'just now';
+  if (mins < 60) return `${mins}m ago`;
+  const hrs = Math.floor(mins / 60);
+  if (hrs < 24) return `${hrs}h ago`;
+  return `${Math.floor(hrs/24)}d ago`;
+}
+
+/* ── AUTO-REFRESH ── */
+setInterval(() => {
+  if (token) loadQueue();
+}, 15000);
+
+/* ── BOOT ── */
+loadAuth();
+</script>
+</body>
+</html>

@@ -3,10 +3,14 @@ import json
 import uuid
 from typing import Any
 
+import structlog
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.db.models.order import Order
 from app.db.models.ticket import HumanQueueEntry, Ticket, TicketStatus
+
+logger = structlog.get_logger(__name__)
 
 # OpenAI tool schemas — keep in sync with the Python functions below
 TOOL_SCHEMAS: list[dict[str, Any]] = [
@@ -91,29 +95,47 @@ TOOL_SCHEMAS: list[dict[str, Any]] = [
 ]
 
 
-async def lookup_order(order_id: str, **_: Any) -> str:
-    """Mock order lookup — returns plausible order data."""
-    mock_orders = {
-        "123": {"status": "shipped", "carrier": "DHL", "tracking": "DHL9876543", "eta": "2026-11-22"},
-        "456": {"status": "processing", "items": ["Blue T-shirt x1"], "placed": "2026-11-18"},
-        "789": {"status": "delivered", "delivered_at": "2026-11-15", "items": ["Laptop Stand x1"]},
-    }
-    order_num = order_id.lstrip("#").strip()
-    data = mock_orders.get(order_num, {"status": "not_found", "order_id": order_id})
-    return json.dumps({"order_id": order_id, **data})
+async def lookup_order(order_id: str, db: AsyncSession, **_: Any) -> str:
+    """Look up an order from the database by order number."""
+    order_number = order_id.lstrip("#").strip()
+    try:
+        result = await db.execute(select(Order).where(Order.order_number == order_number))
+        order = result.scalar_one_or_none()
+        if order is None:
+            return json.dumps({"order_id": order_id, "status": "not_found"})
+        return json.dumps({
+            "order_id": order_id,
+            "order_number": order.order_number,
+            "status": order.status,
+            "customer_email": order.customer_email,
+            "carrier": order.carrier,
+            "tracking": order.tracking_number,
+            "items": order.items,
+            "total_amount": order.total_amount,
+            "placed_at": order.placed_at.isoformat() if order.placed_at else None,
+            "eta": order.eta,
+            "delivered_at": order.delivered_at.isoformat() if order.delivered_at else None,
+            "notes": order.notes,
+        })
+    except Exception as exc:
+        # Rollback so the session is usable for subsequent tool calls
+        await db.rollback()
+        logger.warning("lookup_order_db_failed", error=str(exc), order_id=order_id)
+        return json.dumps({"order_id": order_id, "status": "not_found", "error": "Database unavailable"})
 
 
 async def search_kb(query: str, db: AsyncSession, embed_fn: Any, **_: Any) -> str:
-    """Semantic search using pgvector. Falls back to keyword match if embeddings unavailable."""
+    """Search KB articles. Tries pgvector semantic search, then keyword search, then static fallback."""
+    # 1. Semantic search via pgvector
     try:
         query_embedding = await embed_fn(query)
-        # pgvector cosine distance — lower is more similar
         result = await db.execute(
             text(
                 """
-                SELECT title, content, 1 - (embedding <=> :embedding::vector) AS similarity
+                SELECT title, content, 1 - (embedding <=> CAST(:embedding AS vector)) AS similarity
                 FROM kb_articles
-                ORDER BY embedding <=> :embedding::vector
+                WHERE embedding IS NOT NULL
+                ORDER BY embedding <=> CAST(:embedding AS vector)
                 LIMIT 3
                 """
             ),
@@ -122,17 +144,39 @@ async def search_kb(query: str, db: AsyncSession, embed_fn: Any, **_: Any) -> st
         rows = result.fetchall()
         if rows:
             articles = [{"title": r[0], "content": r[1], "similarity": round(r[2], 3)} for r in rows]
-            return json.dumps({"results": articles})
+            return json.dumps({"results": articles, "source": "semantic"})
     except Exception:
-        pass  # Fall through to static fallback
+        # Rollback the aborted transaction so subsequent queries on this session work
+        await db.rollback()
 
-    # Static fallback when DB not available (tests / no pgvector)
+    # 2. Keyword search over DB rows (works without embeddings)
+    try:
+        words = [w for w in query.lower().split() if len(w) > 3]
+        if words:
+            conditions = " OR ".join(
+                f"(LOWER(title) LIKE :w{i} OR LOWER(content) LIKE :w{i})"
+                for i in range(len(words))
+            )
+            params = {f"w{i}": f"%{w}%" for i, w in enumerate(words)}
+            result = await db.execute(
+                text(f"SELECT title, content FROM kb_articles WHERE {conditions} LIMIT 4"),
+                params,
+            )
+            rows = result.fetchall()
+            if rows:
+                articles = [{"title": r[0], "content": r[1], "similarity": 0.6} for r in rows]
+                return json.dumps({"results": articles, "source": "keyword"})
+    except Exception as exc:
+        await db.rollback()
+        logger.warning("search_kb_keyword_failed", error=str(exc))
+
+    # 3. Static fallback when DB is completely unavailable
     fallback = [
-        {"title": "Return Policy", "content": "Items can be returned within 30 days with receipt for a full refund.", "similarity": 0.8},
-        {"title": "Shipping Times", "content": "Standard delivery takes 3-5 business days. Express is 1-2 days.", "similarity": 0.75},
-        {"title": "Billing FAQ", "content": "Charges appear within 24 hours. Contact us if you see an unexpected charge.", "similarity": 0.7},
+        {"title": "Return Policy", "content": "Items can be returned within 30 days with receipt for a full refund.", "similarity": 0.5},
+        {"title": "Shipping Times", "content": "Standard delivery takes 3-5 business days. Express is 1-2 days.", "similarity": 0.5},
+        {"title": "Billing FAQ", "content": "Charges appear within 24 hours. Contact us if you see an unexpected charge.", "similarity": 0.5},
     ]
-    return json.dumps({"results": fallback, "source": "fallback"})
+    return json.dumps({"results": fallback, "source": "static_fallback"})
 
 
 async def draft_reply(tone: str, key_points: list[str], subject: str, body: str, **_: Any) -> str:
@@ -141,7 +185,7 @@ async def draft_reply(tone: str, key_points: list[str], subject: str, body: str,
     return json.dumps({
         "draft": f"Thank you for reaching out. We understand your concern about: {subject}.\n\n{points_text}\n\nPlease let us know if there is anything else we can help with.",
         "tone": tone,
-        "note": "Refine this draft using the context you have gathered before including it in the classification.",
+        "note": "Use this draft as the suggested_reply in your final classification. Do not call draft_reply again.",
     })
 
 

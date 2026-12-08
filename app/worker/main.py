@@ -46,6 +46,7 @@ async def triage_ticket(ctx: dict[str, Any], ticket_id: str) -> dict[str, Any]:
             )
         except Exception as exc:
             logger.exception("Triage failed for ticket %s: %s", ticket_id, exc)
+            await db.rollback()
             ticket.status = TicketStatus.human_review.value
             await db.commit()
             return {"error": str(exc)}
@@ -56,7 +57,7 @@ async def triage_ticket(ctx: dict[str, Any], ticket_id: str) -> dict[str, Any]:
         ticket.priority = clf.priority.value
         ticket.sentiment = clf.sentiment
         ticket.confidence = clf.confidence
-        ticket.draft_reply = clf.suggested_reply
+        ticket.draft_reply = clf.suggested_reply or None
         ticket.agent_metadata = {
             "model": triage_result.model_used,
             "prompt_version": triage_result.prompt_version,
@@ -64,8 +65,18 @@ async def triage_ticket(ctx: dict[str, Any], ticket_id: str) -> dict[str, Any]:
             "output_tokens": triage_result.output_tokens,
             "cost_usd": triage_result.cost_usd,
             "summary": clf.summary,
+            "urgency": clf.urgency,
+            "escalation_reason": clf.escalation_reason,
+            "tool_results": triage_result.tool_results,
         }
         await db.commit()
+
+        # Publish "done" AFTER commit so the browser fetches already-persisted data
+        import json as _json
+        await ctx["redis"].publish(
+            f"ticket:{ticket_id}:events",
+            _json.dumps({"ticket_id": ticket_id, "step": "done", "data": {}}),
+        )
         logger.info(
             "triage_ticket complete: %s category=%s priority=%s confidence=%.2f cost=$%.4f",
             ticket_id, clf.category, clf.priority, clf.confidence, triage_result.cost_usd,

@@ -1,0 +1,1014 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AgentOps — Architecture</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=DM+Serif+Display&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg:       #f5f3ee;
+  --surface:  #ffffff;
+  --surface2: #edebe5;
+  --border:   rgba(0,0,0,.09);
+  --border-s: rgba(0,0,0,.18);
+  --teal:     #0d7a6c;
+  --teal-lt:  rgba(13,122,108,.08);
+  --teal-mid: rgba(13,122,108,.22);
+  --amber:    #c46218;
+  --amber-lt: rgba(196,98,24,.08);
+  --amber-mid:rgba(196,98,24,.22);
+  --green:    #2a6e3f;
+  --green-lt: rgba(42,110,63,.08);
+  --green-mid:rgba(42,110,63,.22);
+  --red:      #9e2b2b;
+  --red-lt:   rgba(158,43,43,.07);
+  --red-mid:  rgba(158,43,43,.22);
+  --blue:     #1e4a8a;
+  --blue-lt:  rgba(30,74,138,.07);
+  --blue-mid: rgba(30,74,138,.22);
+  --slate:    #3a4a6a;
+  --text:     #1a1918;
+  --sub:      #48473f;
+  --muted:    #878670;
+  --F-b: 'Manrope', sans-serif;
+  --F-d: 'DM Serif Display', serif;
+  --F-m: 'JetBrains Mono', monospace;
+}
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { scroll-behavior: smooth; }
+body { background: var(--bg); color: var(--text); font-family: var(--F-b); font-size: 17px; line-height: 1.65; overflow-x: hidden; }
+
+/* ── NAV ── */
+.nav {
+  position: sticky; top: 0; z-index: 200;
+  height: 62px; display: flex; align-items: center; justify-content: space-between;
+  padding: 0 2.25rem;
+  background: var(--surface);
+  border-bottom: 2.5px solid var(--teal);
+  box-shadow: 0 2px 16px rgba(0,0,0,.06);
+}
+.nav-brand { font-family: var(--F-d); font-size: 1.55rem; color: var(--text); text-decoration: none; display: flex; align-items: center; gap: .55rem; }
+.nav-dot   { width: 10px; height: 10px; border-radius: 50%; background: var(--teal); flex-shrink: 0; }
+.nav-links { display: flex; gap: 2.25rem; }
+.nl { font-family: var(--F-m); font-size: .75rem; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); text-decoration: none; font-weight: 500; transition: color .2s; padding-bottom: 3px; border-bottom: 2px solid transparent; }
+.nl:hover { color: var(--teal); }
+.nl.active { color: var(--teal); border-color: var(--teal); }
+
+/* ── HERO ── */
+.hero {
+  padding: 5rem 2rem 4rem;
+  text-align: center;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+}
+.hero-eye {
+  font-family: var(--F-m); font-size: .75rem; letter-spacing: .22em;
+  text-transform: uppercase; color: var(--teal);
+  display: inline-flex; align-items: center; gap: .5rem;
+  margin-bottom: 1.5rem;
+}
+.hero-eye::before { content:''; width: 24px; height: 1.5px; background: var(--teal); }
+.hero-eye::after  { content:''; width: 24px; height: 1.5px; background: var(--teal); }
+.hero-title {
+  font-family: var(--F-d);
+  font-size: clamp(2.8rem, 6vw, 4.5rem);
+  line-height: 1.1; letter-spacing: -.01em;
+  color: var(--text); margin-bottom: 1.25rem;
+}
+.hero-title span { color: var(--teal); }
+.hero-desc {
+  font-size: 20px; font-weight: 500; color: var(--muted);
+  max-width: 580px; margin: 0 auto; line-height: 1.65;
+}
+
+/* ── SECTION ── */
+.section { padding: 5rem 2rem; max-width: 1180px; margin: 0 auto; }
+.section-alt { background: var(--surface); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+.section-alt .section { }
+.sh { margin-bottom: 3rem; }
+.sh-eye { font-family: var(--F-m); font-size: .72rem; letter-spacing: .22em; text-transform: uppercase; color: var(--teal); display: block; margin-bottom: .6rem; font-weight: 500; }
+.sh-title { font-family: var(--F-d); font-size: clamp(1.8rem, 3vw, 2.6rem); color: var(--text); line-height: 1.15; }
+.sh-sub { font-size: 17px; color: var(--muted); margin-top: .65rem; max-width: 640px; line-height: 1.6; }
+
+/* ── PIPELINE ── */
+.pipeline {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1px;
+  background: var(--border);
+  border: 1px solid var(--border);
+  overflow: hidden;
+}
+.pipe-step {
+  background: var(--surface);
+  padding: 2rem 1.75rem;
+  position: relative;
+}
+.pipe-num {
+  font-family: var(--F-m); font-size: .68rem; letter-spacing: .12em;
+  text-transform: uppercase; color: var(--muted); margin-bottom: .75rem;
+  font-weight: 500;
+}
+.pipe-icon { font-size: 2.2rem; margin-bottom: .9rem; display: block; }
+.pipe-name {
+  font-size: 20px; font-weight: 700; color: var(--text);
+  margin-bottom: .55rem; line-height: 1.25;
+}
+.pipe-desc { font-size: 15px; color: var(--muted); line-height: 1.6; }
+.pipe-tag {
+  display: inline-block; margin-top: .85rem;
+  font-family: var(--F-m); font-size: .62rem; letter-spacing: .1em;
+  text-transform: uppercase; padding: .25rem .6rem; border: 1px solid;
+  font-weight: 500;
+}
+.pt-teal  { color: var(--teal);  border-color: var(--teal-mid);  background: var(--teal-lt); }
+.pt-amber { color: var(--amber); border-color: var(--amber-mid); background: var(--amber-lt); }
+.pt-green { color: var(--green); border-color: var(--green-mid); background: var(--green-lt); }
+.pt-red   { color: var(--red);   border-color: var(--red-mid);   background: var(--red-lt); }
+
+/* flow arrow on right of pipe-step (not last in row) */
+.pipe-step:not(:nth-child(3n))::after {
+  content: '→';
+  position: absolute; right: -14px; top: 50%;
+  transform: translateY(-50%);
+  font-size: 20px; color: var(--muted); z-index: 2;
+  background: var(--surface); padding: 0 2px;
+}
+
+/* ── STATE MACHINE ── */
+.wrap {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: 0 2px 20px rgba(0,0,0,.04);
+  padding: 2.25rem;
+  overflow-x: auto;
+}
+#sm { position: relative; width: 100%; min-width: 760px; height: 820px; }
+#sm-svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+
+.sn {
+  position: absolute; display: flex; flex-direction: column; align-items: center;
+  transform: translate(-50%, 0); transition: transform .25s; cursor: default;
+}
+.sn:hover { transform: translate(-50%, 0) scale(1.04); z-index: 10; }
+.snb {
+  border: 2px solid; padding: .65rem 1.15rem;
+  display: flex; flex-direction: column; align-items: center; gap: .25rem;
+  min-width: 140px; background: var(--surface);
+  box-shadow: 0 2px 8px rgba(0,0,0,.07);
+  transition: box-shadow .3s;
+}
+.sn:hover .snb { box-shadow: 0 4px 16px rgba(0,0,0,.12); }
+.sn-icon { font-size: 1.1rem; line-height: 1; }
+.sn-name { font-family: var(--F-b); font-size: 15px; font-weight: 700; white-space: nowrap; }
+.sn-sub  { font-family: var(--F-m); font-size: 12px; color: var(--muted); white-space: nowrap; }
+
+.sn-idle  .snb  { border-color: rgba(135,134,112,.4); background: #f8f8f4; }
+.sn-idle  .sn-name { color: var(--muted); }
+.sn-start .snb  { border-color: var(--teal-mid); background: var(--teal-lt); }
+.sn-start .sn-name { color: var(--teal); }
+.sn-loop  .snb  { border-color: var(--amber-mid); background: var(--amber-lt); padding: .8rem 1.5rem; min-width: 180px; }
+.sn-loop  .sn-name { color: var(--amber); font-size: 17px; }
+.sn-tool  .snb  { border-color: var(--blue-mid); background: var(--blue-lt); }
+.sn-tool  .sn-name { color: var(--blue); }
+.sn-class .snb  { border-color: var(--teal-mid); background: var(--teal-lt); }
+.sn-class .sn-name { color: var(--teal); }
+.sn-ok    .snb  { border-color: var(--green-mid); background: var(--green-lt); }
+.sn-ok    .sn-name { color: var(--green); }
+.sn-esc   .snb  { border-color: var(--red-mid); background: var(--red-lt); }
+.sn-esc   .sn-name { color: var(--red); }
+
+.el { font-family: var(--F-m); font-size: 12px; fill: var(--muted); dominant-baseline: middle; text-anchor: middle; }
+
+.sm-legend {
+  display: flex; gap: 1.75rem; flex-wrap: wrap; justify-content: center;
+  margin-top: 1.5rem; padding-top: 1.25rem; border-top: 1px solid var(--border);
+}
+.sml { display: flex; align-items: center; gap: .5rem; font-family: var(--F-m); font-size: 13px; color: var(--muted); }
+.sml-dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
+
+/* ── DATABASE SCHEMA ── */
+.schema-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 1.25rem;
+}
+.tcard {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  overflow: hidden;
+}
+.tc-head {
+  display: flex; align-items: center; gap: .65rem;
+  padding: .75rem 1.1rem;
+  border-bottom: 1px solid var(--border);
+}
+.tc-icon { font-size: 1.1rem; }
+.tc-name { font-family: var(--F-m); font-size: 15px; font-weight: 500; letter-spacing: .04em; }
+.tc-row {
+  display: grid; grid-template-columns: 36px 1fr auto;
+  gap: .4rem; align-items: center;
+  padding: .4rem 1.1rem;
+  border-bottom: 1px solid rgba(0,0,0,.04);
+  font-family: var(--F-m); font-size: 13.5px;
+}
+.tc-row:last-child { border-bottom: none; }
+.cn { color: var(--text); font-weight: 500; }
+.ct { color: var(--muted); font-size: 12px; white-space: nowrap; }
+.badge {
+  padding: .1rem .35rem; font-size: 10px; letter-spacing: .06em;
+  font-weight: 700; text-transform: uppercase; white-space: nowrap;
+}
+.bpk { background: var(--amber-lt); color: var(--amber); border: 1px solid var(--amber-mid); }
+.bfk { background: var(--teal-lt);  color: var(--teal);  border: 1px solid var(--teal-mid); }
+.buk { background: var(--green-lt); color: var(--green); border: 1px solid var(--green-mid); }
+
+.tc-core .tc-head  { background: var(--teal-lt); }
+.tc-core .tc-name  { color: var(--teal); }
+.tc-event .tc-head { background: var(--amber-lt); }
+.tc-event .tc-name { color: var(--amber); }
+.tc-tool  .tc-head { background: var(--blue-lt); }
+.tc-tool  .tc-name { color: var(--blue); }
+
+.schema-divider {
+  grid-column: 1 / -1;
+  display: flex; align-items: center; gap: 1rem;
+  margin: .5rem 0;
+}
+.sd-line { flex: 1; height: 1px; background: var(--border); }
+.sd-label { font-family: var(--F-m); font-size: 12px; letter-spacing: .15em; text-transform: uppercase; color: var(--muted); white-space: nowrap; }
+
+/* ── DEMO SECTION ── */
+.demo-grid {
+  display: grid;
+  grid-template-columns: 285px 1fr 300px;
+  gap: 1px;
+  background: var(--border);
+  border: 1px solid var(--border);
+  min-height: 520px;
+}
+.dp {
+  display: flex; flex-direction: column;
+  background: var(--surface);
+  overflow: hidden;
+}
+.dp-ph {
+  flex-shrink: 0; display: flex; align-items: center; gap: .65rem;
+  padding: .7rem 1.1rem; border-bottom: 1px solid var(--border);
+  background: var(--surface2);
+}
+.dp-dot  { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+.dp-title { font-family: var(--F-m); font-size: .7rem; letter-spacing: .16em; text-transform: uppercase; color: var(--muted); flex: 1; font-weight: 500; }
+.dp-pb { flex: 1; overflow-y: auto; }
+.dp-pb::-webkit-scrollbar { width: 3px; }
+.dp-pb::-webkit-scrollbar-thumb { background: rgba(0,0,0,.12); border-radius: 2px; }
+
+/* ticket cards */
+.dtklist { padding: .75rem; }
+.dtc {
+  display: grid; grid-template-columns: 46px 1fr; gap: .6rem;
+  padding: .85rem .75rem; border: 1.5px solid var(--border);
+  cursor: pointer; margin-bottom: .6rem; transition: border-color .2s, background .2s;
+  position: relative;
+}
+.dtc:last-child { margin-bottom: 0; }
+.dtc:hover { border-color: var(--teal-mid); background: var(--teal-lt); }
+.dtc.dsel { border-color: var(--teal); background: var(--teal-lt); }
+.dtc.dsel::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3.5px; background: var(--teal); }
+.dtc-num { font-family: var(--F-m); font-size: 1.5rem; font-weight: 700; color: rgba(0,0,0,.08); line-height: 1; padding-top: .05rem; user-select: none; transition: color .2s; }
+.dtc.dsel .dtc-num { color: rgba(13,122,108,.25); }
+.dtc-subj { font-size: 15px; font-weight: 700; color: var(--text); line-height: 1.35; margin-bottom: .3rem; }
+.dtc-prev { font-size: 13.5px; color: var(--muted); line-height: 1.5; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.dtc-tags { display: flex; gap: .3rem; margin-top: .4rem; flex-wrap: wrap; }
+.dtag { font-family: var(--F-m); font-size: .6rem; padding: .12rem .45rem; letter-spacing: .07em; text-transform: uppercase; font-weight: 600; border: 1px solid; }
+.dt-ship { background: var(--teal-lt);  color: var(--teal);  border-color: var(--teal-mid); }
+.dt-bill { background: var(--amber-lt); color: var(--amber); border-color: var(--amber-mid); }
+.dt-sec  { background: var(--red-lt);   color: var(--red);   border-color: var(--red-mid); }
+.dt-crit { background: var(--red-lt);   color: var(--red);   border-color: var(--red-mid); }
+.dt-hi   { background: var(--amber-lt); color: var(--amber); border-color: var(--amber-mid); }
+.dt-med  { background: var(--teal-lt);  color: var(--teal);  border-color: var(--teal-mid); }
+
+.drun-wrap { flex-shrink: 0; padding: .75rem; border-top: 1px solid var(--border); background: var(--surface2); }
+.drun-btn {
+  width: 100%; padding: .85rem;
+  background: var(--teal); border: none;
+  color: #fff; font-family: var(--F-b); font-size: 15px; font-weight: 700;
+  letter-spacing: .06em; cursor: pointer; text-transform: uppercase;
+  transition: background .2s, opacity .2s;
+}
+.drun-btn:hover:not(:disabled) { background: #0a6459; }
+.drun-btn:disabled { opacity: .4; cursor: not-allowed; }
+.drun-btn.dbusy { background: var(--amber); }
+
+/* phase bar */
+.d-phase-bar { flex-shrink: 0; display: flex; align-items: center; padding: .5rem .9rem; border-bottom: 1px solid var(--border); background: var(--surface2); }
+.dps { font-family: var(--F-m); font-size: .65rem; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); padding: .1rem .3rem; transition: color .3s; font-weight: 500; }
+.dps.dactive { color: var(--teal); font-weight: 700; }
+.dps.ddone   { color: var(--green); }
+.d-ph-sep { font-family: var(--F-m); font-size: .55rem; color: rgba(0,0,0,.2); margin: 0 .15rem; }
+
+/* live badge */
+.d-live-badge { font-family: var(--F-m); font-size: .62rem; letter-spacing: .12em; text-transform: uppercase; padding: .18rem .55rem; border: 1px solid; transition: all .3s; font-weight: 500; }
+.dlb-idle { color: var(--muted); border-color: var(--border); }
+.dlb-live { color: var(--amber); border-color: var(--amber-mid); background: var(--amber-lt); animation: bpulse 1.2s ease-in-out infinite; }
+.dlb-done { color: var(--teal);  border-color: var(--teal-mid);  background: var(--teal-lt); }
+@keyframes bpulse { 0%,100%{opacity:1} 50%{opacity:.4} }
+
+/* trace log */
+.d-tlog { padding: .85rem 1.1rem; font-family: var(--F-m); font-size: 14.5px; line-height: 1.65; }
+.dt-idle { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 160px; gap: .5rem; text-align: center; }
+.dt-idle-glyph { font-size: 2.2rem; color: rgba(0,0,0,.12); }
+.dt-idle-text  { font-family: var(--F-m); font-size: .68rem; letter-spacing: .18em; text-transform: uppercase; color: var(--muted); }
+.dt-row { display: grid; grid-template-columns: 68px 1fr; gap: .4rem; padding: .4rem 0; border-bottom: 1px solid rgba(0,0,0,.04); opacity: 0; transform: translateY(3px); transition: opacity .2s, transform .2s; }
+.dt-row.dvis { opacity: 1; transform: translateY(0); }
+.dt-ts  { color: var(--muted); font-size: 12.5px; padding-top: .04rem; white-space: nowrap; }
+.dt-msg { word-break: break-word; color: var(--text); font-size: 14px; }
+.dt-started    .dt-msg { color: var(--teal);  font-weight: 600; }
+.dt-tool_call  .dt-msg { color: var(--blue);  }
+.dt-tool_result .dt-msg { color: var(--muted); font-size: 13px; }
+.dt-classifying .dt-msg { color: var(--amber); }
+.dt-complete   .dt-msg { color: var(--green); font-weight: 600; }
+.d-cursor { display: inline-block; width: 7px; height: .88em; background: var(--amber); vertical-align: text-bottom; animation: cblink .9s step-end infinite; }
+@keyframes cblink { 0%,100%{opacity:1} 50%{opacity:0} }
+
+/* result panel */
+.drpb { padding: 1rem; }
+.dr-idle { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 200px; gap: .5rem; }
+.dr-idle-num { font-family: var(--F-d); font-size: 4rem; color: rgba(0,0,0,.08); }
+.dr-idle-lbl { font-family: var(--F-m); font-size: .62rem; letter-spacing: .22em; text-transform: uppercase; color: var(--muted); }
+.dr-data { display: none; }
+.dr-data.dvis { display: block; }
+.d-conf-hero { text-align: center; padding: 1rem 0 .9rem; border-bottom: 2px solid var(--teal); background: var(--teal-lt); margin-bottom: .75rem; }
+.d-conf-num { display: block; font-family: var(--F-d); font-size: 3.75rem; line-height: 1; transition: color .5s; }
+.d-conf-lbl { display: block; font-family: var(--F-m); font-size: .6rem; letter-spacing: .22em; text-transform: uppercase; color: var(--muted); margin-top: .3rem; }
+.drfs { padding: .5rem 0; }
+.drf { display: flex; justify-content: space-between; align-items: baseline; padding: .45rem 0; border-bottom: 1px solid rgba(0,0,0,.05); }
+.drf:last-child { border-bottom: none; }
+.drf-k { font-family: var(--F-m); font-size: .65rem; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); font-weight: 500; }
+.drf-v { font-family: var(--F-m); font-size: 14.5px; font-weight: 600; }
+.dcv { color: var(--blue); } .dav { color: var(--amber); } .dgv { color: var(--green); } .drv { color: var(--red); } .dtv { color: var(--teal); }
+.d-reply-box { margin-top: .8rem; padding: .85rem; border-left: 3.5px solid var(--teal); background: var(--teal-lt); }
+.d-reply-hdr { font-family: var(--F-m); font-size: .62rem; letter-spacing: .14em; text-transform: uppercase; color: var(--teal); margin-bottom: .45rem; font-weight: 600; }
+.d-reply-txt { font-family: var(--F-b); font-size: 14px; line-height: 1.7; color: var(--sub); }
+.d-esc-box { margin-top: .8rem; padding: .85rem; border-left: 3.5px solid var(--amber); background: var(--amber-lt); }
+.d-esc-hdr { font-family: var(--F-m); font-size: .62rem; letter-spacing: .14em; text-transform: uppercase; color: var(--amber); margin-bottom: .45rem; font-weight: 600; }
+.d-esc-txt { font-family: var(--F-b); font-size: 14px; line-height: 1.7; color: var(--sub); }
+
+/* ── UTILS ── */
+@keyframes fadeUp { from { opacity:0; transform:translateY(16px); } to { opacity:1; transform:translateY(0); } }
+.reveal { opacity: 0; transform: translateY(18px); transition: opacity .7s, transform .7s; }
+.reveal.in { opacity: 1; transform: translateY(0); }
+.hero-title, .hero-eye, .hero-desc { animation: fadeUp .7s ease both; }
+.hero-eye { animation-delay: 0s; }
+.hero-title { animation-delay: .1s; }
+.hero-desc  { animation-delay: .22s; }
+
+footer {
+  border-top: 1px solid var(--border);
+  padding: 2.25rem;
+  text-align: center;
+  font-family: var(--F-m); font-size: 12.5px; letter-spacing: .1em; color: var(--muted);
+}
+
+@media (max-width: 1000px) {
+  .pipeline { grid-template-columns: repeat(2, 1fr); }
+  .pipe-step:not(:nth-child(3n))::after { display: none; }
+  .demo-grid { grid-template-columns: 1fr; }
+  .dp { min-height: 300px; }
+  .d-tlog { max-height: 300px; overflow-y: auto; }
+}
+@media (max-width: 700px) {
+  .pipeline { grid-template-columns: 1fr; }
+  .schema-grid { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body>
+
+<nav class="nav">
+  <a href="/" class="nav-brand"><div class="nav-dot"></div>AgentOps</a>
+  <div class="nav-links">
+    <a href="/" class="nl">Try It</a>
+    <a href="/explain.html" class="nl active">Architecture</a>
+    <a href="/review.html" class="nl">Review Queue</a>
+  </div>
+</nav>
+
+<!-- HERO -->
+<section class="hero">
+  <div class="hero-eye">System Design · Data Model · Execution Flow</div>
+  <h1 class="hero-title">How <span>AgentOps</span> Works</h1>
+  <p class="hero-desc">From ticket submission to AI-generated response — every state, every table, and every tool call explained.</p>
+</section>
+
+<!-- PIPELINE -->
+<div class="section-alt">
+<div class="section reveal">
+  <div class="sh">
+    <span class="sh-eye">End-to-End Flow</span>
+    <h2 class="sh-title">The Agent Pipeline</h2>
+    <p class="sh-sub">Six steps from a user's message to an auto-resolved reply or human escalation.</p>
+  </div>
+
+  <div class="pipeline">
+    <div class="pipe-step">
+      <div class="pipe-num">Step 01</div>
+      <span class="pipe-icon">📨</span>
+      <div class="pipe-name">User Submits Ticket</div>
+      <p class="pipe-desc">Customer submits a subject and message body via the Try It interface. Requires authentication.</p>
+      <span class="pipe-tag pt-teal">POST /api/v1/tickets</span>
+    </div>
+    <div class="pipe-step">
+      <div class="pipe-num">Step 02</div>
+      <span class="pipe-icon">🗄️</span>
+      <div class="pipe-name">API Persists &amp; Queues</div>
+      <p class="pipe-desc">FastAPI validates the request, writes the ticket to PostgreSQL, then enqueues a Celery job via Redis.</p>
+      <span class="pipe-tag pt-teal">Redis Queue</span>
+    </div>
+    <div class="pipe-step">
+      <div class="pipe-num">Step 03</div>
+      <span class="pipe-icon">⚙️</span>
+      <div class="pipe-name">Worker Runs Agent</div>
+      <p class="pipe-desc">Celery worker pulls the job and starts the OpenAI agent loop — up to 8 turns with tool_choice=auto.</p>
+      <span class="pipe-tag pt-amber">Celery + OpenAI</span>
+    </div>
+    <div class="pipe-step">
+      <div class="pipe-num">Step 04</div>
+      <span class="pipe-icon">🔧</span>
+      <div class="pipe-name">Tools Execute</div>
+      <p class="pipe-desc">GPT-4o selects from four tools: search_kb (pgvector), lookup_order, draft_reply, or escalate_human.</p>
+      <span class="pipe-tag pt-amber">4 Tools Available</span>
+    </div>
+    <div class="pipe-step">
+      <div class="pipe-num">Step 05</div>
+      <span class="pipe-icon">📊</span>
+      <div class="pipe-name">Classify &amp; Score</div>
+      <p class="pipe-desc">Structured output via beta.parse() extracts category, priority, sentiment, urgency, and a confidence score.</p>
+      <span class="pipe-tag pt-teal">JSON Schema Output</span>
+    </div>
+    <div class="pipe-step">
+      <div class="pipe-num">Step 06</div>
+      <span class="pipe-icon">✅</span>
+      <div class="pipe-name">Resolve or Escalate</div>
+      <p class="pipe-desc">Confidence ≥ 75% → auto-resolved with draft reply. Below threshold → escalated to human review queue.</p>
+      <span class="pipe-tag pt-green">Auto or Human</span>
+    </div>
+  </div>
+</div>
+</div>
+
+<!-- STATE MACHINE -->
+<div class="section reveal">
+  <div class="sh">
+    <span class="sh-eye">Execution Model</span>
+    <h2 class="sh-title">Agent State Machine</h2>
+    <p class="sh-sub">Every state the agent can be in and every transition between them.</p>
+  </div>
+
+  <div class="wrap">
+    <div id="sm">
+      <div class="sn sn-idle"  id="sn-idle"  style="left:50%;top:1%"><div class="snb"><span class="sn-icon">◎</span><span class="sn-name">Idle</span><span class="sn-sub">waiting for ticket</span></div></div>
+      <div class="sn sn-start" id="sn-start" style="left:50%;top:12%"><div class="snb"><span class="sn-icon">📨</span><span class="sn-name">Ticket Received</span><span class="sn-sub">POST /tickets</span></div></div>
+      <div class="sn sn-loop"  id="sn-loop"  style="left:50%;top:26%"><div class="snb"><span class="sn-icon">⟳</span><span class="sn-name">Agent Loop</span><span class="sn-sub">≤ 8 turns · tool_choice=auto</span></div></div>
+
+      <div class="sn sn-tool" id="sn-kb"    style="left:10%;top:48%"><div class="snb"><span class="sn-icon">🔍</span><span class="sn-name">search_kb</span><span class="sn-sub">reads kb_articles</span></div></div>
+      <div class="sn sn-tool" id="sn-order" style="left:32%;top:48%"><div class="snb"><span class="sn-icon">📦</span><span class="sn-name">lookup_order</span><span class="sn-sub">reads orders</span></div></div>
+      <div class="sn sn-tool" id="sn-draft" style="left:65%;top:48%"><div class="snb"><span class="sn-icon">✍️</span><span class="sn-name">draft_reply</span><span class="sn-sub">generates text</span></div></div>
+      <div class="sn sn-esc"  id="sn-esc"   style="left:88%;top:48%"><div class="snb"><span class="sn-icon">🚨</span><span class="sn-name">escalate_human</span><span class="sn-sub">writes human_queue</span></div></div>
+
+      <div class="sn sn-class" id="sn-class" style="left:50%;top:68%"><div class="snb"><span class="sn-icon">📊</span><span class="sn-name">Classifying</span><span class="sn-sub">structured JSON · beta.parse()</span></div></div>
+
+      <div class="sn sn-ok"  id="sn-ok"   style="left:28%;top:85%"><div class="snb"><span class="sn-icon">✅</span><span class="sn-name">Auto-Resolved</span><span class="sn-sub">confidence ≥ 0.75</span></div></div>
+      <div class="sn sn-esc" id="sn-esc2" style="left:72%;top:85%"><div class="snb"><span class="sn-icon">👤</span><span class="sn-name">Escalated</span><span class="sn-sub">confidence &lt; 0.75</span></div></div>
+
+      <svg id="sm-svg">
+        <defs>
+          <marker id="arr-teal"   markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0,0 L7,3.5 L0,7 Z" fill="rgba(13,122,108,.7)"/></marker>
+          <marker id="arr-blue"   markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0,0 L7,3.5 L0,7 Z" fill="rgba(30,74,138,.6)"/></marker>
+          <marker id="arr-green"  markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0,0 L7,3.5 L0,7 Z" fill="rgba(42,110,63,.6)"/></marker>
+          <marker id="arr-red"    markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0,0 L7,3.5 L0,7 Z" fill="rgba(158,43,43,.6)"/></marker>
+          <marker id="arr-muted"  markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0,0 L7,3.5 L0,7 Z" fill="rgba(135,134,112,.5)"/></marker>
+          <filter id="sm-glow"><feGaussianBlur stdDeviation="2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+        </defs>
+      </svg>
+    </div>
+
+    <div class="sm-legend">
+      <div class="sml"><div class="sml-dot" style="background:var(--teal)"></div>Flow transition</div>
+      <div class="sml"><div class="sml-dot" style="background:var(--blue)"></div>Tool dispatch</div>
+      <div class="sml"><div class="sml-dot" style="background:var(--muted);opacity:.6"></div>Tool result return (dashed)</div>
+      <div class="sml"><div class="sml-dot" style="background:var(--green)"></div>Auto-resolve path</div>
+      <div class="sml"><div class="sml-dot" style="background:var(--red)"></div>Escalation path</div>
+    </div>
+  </div>
+</div>
+
+<!-- DB SCHEMA -->
+<div class="section-alt">
+<div class="section reveal">
+  <div class="sh">
+    <span class="sh-eye">Data Layer</span>
+    <h2 class="sh-title">Database Schema</h2>
+    <p class="sh-sub">PostgreSQL tables — core business data, agent events, and tool data sources.</p>
+  </div>
+
+  <div class="schema-grid">
+    <!-- Core tables -->
+    <div class="tcard tc-core">
+      <div class="tc-head"><span class="tc-icon">👤</span><span class="tc-name">users</span></div>
+      <div class="tc-row"><span class="badge bpk">PK</span><span class="cn">id</span><span class="ct">UUID</span></div>
+      <div class="tc-row"><span></span><span class="cn">email</span><span class="ct">VARCHAR · UNIQUE</span></div>
+      <div class="tc-row"><span></span><span class="cn">hashed_password</span><span class="ct">VARCHAR</span></div>
+      <div class="tc-row"><span></span><span class="cn">is_active</span><span class="ct">BOOL</span></div>
+      <div class="tc-row"><span></span><span class="cn">created_at</span><span class="ct">TIMESTAMP</span></div>
+    </div>
+
+    <div class="tcard tc-core" style="grid-column: span 2">
+      <div class="tc-head"><span class="tc-icon">🎫</span><span class="tc-name">tickets</span></div>
+      <div class="tc-row"><span class="badge bpk">PK</span><span class="cn">id</span><span class="ct">UUID</span></div>
+      <div class="tc-row"><span class="badge bfk">FK</span><span class="cn">user_id</span><span class="ct">→ users.id</span></div>
+      <div class="tc-row"><span></span><span class="cn">subject</span><span class="ct">VARCHAR</span></div>
+      <div class="tc-row"><span></span><span class="cn">body</span><span class="ct">TEXT</span></div>
+      <div class="tc-row"><span></span><span class="cn">status</span><span class="ct">VARCHAR  (open / triaged / human_review)</span></div>
+      <div class="tc-row"><span></span><span class="cn">category</span><span class="ct">VARCHAR</span></div>
+      <div class="tc-row"><span></span><span class="cn">priority</span><span class="ct">VARCHAR  (low / medium / high / critical)</span></div>
+      <div class="tc-row"><span></span><span class="cn">confidence</span><span class="ct">FLOAT</span></div>
+      <div class="tc-row"><span></span><span class="cn">draft_reply</span><span class="ct">TEXT</span></div>
+      <div class="tc-row"><span></span><span class="cn">agent_metadata</span><span class="ct">JSONB  (model, cost, summary, urgency…)</span></div>
+      <div class="tc-row"><span class="badge bfk">FK</span><span class="cn">prompt_version_id</span><span class="ct">→ prompt_versions.id</span></div>
+      <div class="tc-row"><span></span><span class="cn">created_at</span><span class="ct">TIMESTAMP</span></div>
+    </div>
+
+    <div class="tcard tc-event">
+      <div class="tc-head"><span class="tc-icon">📋</span><span class="tc-name">ticket_events</span></div>
+      <div class="tc-row"><span class="badge bpk">PK</span><span class="cn">id</span><span class="ct">UUID</span></div>
+      <div class="tc-row"><span class="badge bfk">FK</span><span class="cn">ticket_id</span><span class="ct">→ tickets.id</span></div>
+      <div class="tc-row"><span></span><span class="cn">event_type</span><span class="ct">VARCHAR</span></div>
+      <div class="tc-row"><span></span><span class="cn">data</span><span class="ct">JSONB</span></div>
+      <div class="tc-row"><span></span><span class="cn">created_at</span><span class="ct">TIMESTAMP</span></div>
+    </div>
+
+    <div class="tcard tc-event">
+      <div class="tc-head"><span class="tc-icon">🧑‍💼</span><span class="tc-name">human_queue</span></div>
+      <div class="tc-row"><span class="badge bpk">PK</span><span class="cn">id</span><span class="ct">UUID</span></div>
+      <div class="tc-row"><span class="badge bfk">FK</span><span class="cn">ticket_id</span><span class="ct">→ tickets.id</span></div>
+      <div class="tc-row"><span></span><span class="cn">reason</span><span class="ct">TEXT</span></div>
+      <div class="tc-row"><span></span><span class="cn">assigned_to</span><span class="ct">VARCHAR</span></div>
+      <div class="tc-row"><span></span><span class="cn">created_at</span><span class="ct">TIMESTAMP</span></div>
+    </div>
+
+    <div class="tcard tc-event">
+      <div class="tc-head"><span class="tc-icon">📝</span><span class="tc-name">prompt_versions</span></div>
+      <div class="tc-row"><span class="badge bpk">PK</span><span class="cn">id</span><span class="ct">INT</span></div>
+      <div class="tc-row"><span></span><span class="cn">name</span><span class="ct">VARCHAR</span></div>
+      <div class="tc-row"><span></span><span class="cn">version</span><span class="ct">VARCHAR</span></div>
+      <div class="tc-row"><span></span><span class="cn">system_prompt</span><span class="ct">TEXT</span></div>
+      <div class="tc-row"><span></span><span class="cn">is_active</span><span class="ct">BOOL</span></div>
+    </div>
+
+    <!-- divider -->
+    <div class="schema-divider">
+      <div class="sd-line"></div>
+      <div class="sd-label">Agent Data Sources — read by tools, no FK to tickets</div>
+      <div class="sd-line"></div>
+    </div>
+
+    <div class="tcard tc-tool">
+      <div class="tc-head"><span class="tc-icon">🔍</span><span class="tc-name">kb_articles</span></div>
+      <div class="tc-row"><span class="badge bpk">PK</span><span class="cn">id</span><span class="ct">INT</span></div>
+      <div class="tc-row"><span></span><span class="cn">title</span><span class="ct">VARCHAR</span></div>
+      <div class="tc-row"><span></span><span class="cn">category</span><span class="ct">VARCHAR</span></div>
+      <div class="tc-row"><span></span><span class="cn">content</span><span class="ct">TEXT</span></div>
+      <div class="tc-row"><span></span><span class="cn">embedding</span><span class="ct">VECTOR(1536)</span></div>
+    </div>
+
+    <div class="tcard tc-tool" style="grid-column: span 2">
+      <div class="tc-head"><span class="tc-icon">📦</span><span class="tc-name">orders</span></div>
+      <div class="tc-row"><span class="badge bpk">PK</span><span class="cn">id</span><span class="ct">INT</span></div>
+      <div class="tc-row"><span class="badge buk">UQ</span><span class="cn">order_number</span><span class="ct">VARCHAR</span></div>
+      <div class="tc-row"><span></span><span class="cn">customer_email</span><span class="ct">VARCHAR</span></div>
+      <div class="tc-row"><span></span><span class="cn">status</span><span class="ct">VARCHAR  (pending / shipped / delivered / cancelled)</span></div>
+      <div class="tc-row"><span></span><span class="cn">carrier</span><span class="ct">VARCHAR</span></div>
+      <div class="tc-row"><span></span><span class="cn">tracking_number</span><span class="ct">VARCHAR</span></div>
+      <div class="tc-row"><span></span><span class="cn">items</span><span class="ct">JSONB</span></div>
+      <div class="tc-row"><span></span><span class="cn">total_amount</span><span class="ct">FLOAT</span></div>
+      <div class="tc-row"><span></span><span class="cn">placed_at / eta / delivered_at</span><span class="ct">TIMESTAMP</span></div>
+    </div>
+  </div>
+</div>
+</div>
+
+<!-- DEMO -->
+<div class="section reveal">
+  <div class="sh">
+    <span class="sh-eye">Interactive Demo</span>
+    <h2 class="sh-title">See It In Action</h2>
+    <p class="sh-sub">Select an example ticket and run the simulated triage to watch every agent step — tool calls, results, and final classification.</p>
+  </div>
+
+  <div class="demo-grid">
+
+    <!-- TICKET PICKER -->
+    <div class="dp">
+      <div class="dp-ph">
+        <div class="dp-dot" style="background:var(--teal)"></div>
+        <span class="dp-title">Select Ticket</span>
+      </div>
+      <div class="dp-pb">
+        <div class="dtklist">
+          <div class="dtc dsel" data-didx="0">
+            <span class="dtc-num">01</span>
+            <div>
+              <div class="dtc-subj">My order #123 hasn't arrived yet</div>
+              <div class="dtc-prev">Placed 10 days ago, tracking hasn't updated since Nov 15.</div>
+              <div class="dtc-tags"><span class="dtag dt-ship">Shipping</span><span class="dtag dt-med">Medium</span></div>
+            </div>
+          </div>
+          <div class="dtc" data-didx="1">
+            <span class="dtc-num">02</span>
+            <div>
+              <div class="dtc-subj">I was charged twice for my subscription</div>
+              <div class="dtc-prev">Two identical charges of $29.99 appeared this month.</div>
+              <div class="dtc-tags"><span class="dtag dt-bill">Billing</span><span class="dtag dt-hi">High</span></div>
+            </div>
+          </div>
+          <div class="dtc" data-didx="2">
+            <span class="dtc-num">03</span>
+            <div>
+              <div class="dtc-subj">I think my account has been compromised</div>
+              <div class="dtc-prev">Received a password change email I didn't initiate.</div>
+              <div class="dtc-tags"><span class="dtag dt-sec">Security</span><span class="dtag dt-crit">Critical</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="drun-wrap">
+        <button class="drun-btn" id="d-run-btn">▶ Run Triage</button>
+      </div>
+    </div>
+
+    <!-- TRACE LOG -->
+    <div class="dp">
+      <div class="dp-ph">
+        <div class="dp-dot" style="background:var(--amber)"></div>
+        <span class="dp-title">Agent Trace</span>
+        <div class="d-live-badge dlb-idle" id="d-live-badge">Idle</div>
+      </div>
+      <div class="d-phase-bar">
+        <div class="dps" id="dps-recv">Receiving</div>
+        <div class="d-ph-sep">›</div>
+        <div class="dps" id="dps-analyze">Analyzing</div>
+        <div class="d-ph-sep">›</div>
+        <div class="dps" id="dps-class">Classifying</div>
+        <div class="d-ph-sep">›</div>
+        <div class="dps" id="dps-done">Complete</div>
+      </div>
+      <div class="dp-pb">
+        <div class="d-tlog" id="d-tlog">
+          <div class="dt-idle">
+            <div class="dt-idle-glyph">◈</div>
+            <div class="dt-idle-text">Select a ticket and run triage</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- CLASSIFICATION RESULT -->
+    <div class="dp">
+      <div class="dp-ph">
+        <div class="dp-dot" style="background:var(--green)"></div>
+        <span class="dp-title">Classification</span>
+      </div>
+      <div class="dp-pb">
+        <div class="drpb">
+          <div class="dr-idle" id="dr-idle">
+            <span class="dr-idle-num">—</span>
+            <span class="dr-idle-lbl">Awaiting Triage</span>
+          </div>
+          <div class="dr-data" id="dr-data">
+            <div class="d-conf-hero">
+              <span class="d-conf-num" id="drv-conf">—</span>
+              <span class="d-conf-lbl">Confidence Score</span>
+            </div>
+            <div class="drfs">
+              <div class="drf"><span class="drf-k">Category</span>  <span class="drf-v dtv" id="drv-cat">—</span></div>
+              <div class="drf"><span class="drf-k">Priority</span>  <span class="drf-v"      id="drv-pri">—</span></div>
+              <div class="drf"><span class="drf-k">Sentiment</span> <span class="drf-v"      id="drv-sent">—</span></div>
+              <div class="drf"><span class="drf-k">Urgency</span>   <span class="drf-v"      id="drv-urg">—</span></div>
+              <div class="drf"><span class="drf-k">Model</span>     <span class="drf-v dav"  id="drv-model">—</span></div>
+              <div class="drf"><span class="drf-k">Cost</span>      <span class="drf-v dav"  id="drv-cost">—</span></div>
+            </div>
+            <div class="d-reply-box" id="drv-draft" style="display:none">
+              <div class="d-reply-hdr">Suggested Reply</div>
+              <div class="d-reply-txt" id="drv-draft-txt"></div>
+            </div>
+            <div class="d-esc-box" id="drv-esc" style="display:none">
+              <div class="d-esc-hdr">Escalated to Human</div>
+              <div class="d-esc-txt" id="drv-esc-txt"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<footer>AgentOps · FastAPI + PostgreSQL + pgvector + OpenAI · Architecture Overview</footer>
+
+<script>
+/* ══ STATE MACHINE DIAGRAM ══════════════════════════════════════ */
+(function () {
+  const smEl  = document.getElementById('sm');
+  const svgEl = document.getElementById('sm-svg');
+
+  const SM_EDGES = [
+    { id:'se-is',  from:'sn-idle',  to:'sn-start', color:'rgba(13,122,108,.55)',  marker:'arr-teal',  label:'ticket submitted' },
+    { id:'se-sl',  from:'sn-start', to:'sn-loop',  color:'rgba(13,122,108,.55)',  marker:'arr-teal',  label:'LLM call begins' },
+    { id:'se-lkb', from:'sn-loop',  to:'sn-kb',    color:'rgba(30,74,138,.5)',    marker:'arr-blue',  label:'' },
+    { id:'se-lor', from:'sn-loop',  to:'sn-order', color:'rgba(30,74,138,.5)',    marker:'arr-blue',  label:'' },
+    { id:'se-ldr', from:'sn-loop',  to:'sn-draft', color:'rgba(30,74,138,.5)',    marker:'arr-blue',  label:'' },
+    { id:'se-lec', from:'sn-loop',  to:'sn-esc',   color:'rgba(30,74,138,.5)',    marker:'arr-blue',  label:'' },
+    { id:'se-kbl', from:'sn-kb',    to:'sn-loop',  color:'rgba(135,134,112,.4)', marker:'arr-muted', label:'', dash:'5 4', ret:true },
+    { id:'se-orl', from:'sn-order', to:'sn-loop',  color:'rgba(135,134,112,.4)', marker:'arr-muted', label:'', dash:'5 4', ret:true },
+    { id:'se-drl', from:'sn-draft', to:'sn-loop',  color:'rgba(135,134,112,.4)', marker:'arr-muted', label:'', dash:'5 4', ret:true },
+    { id:'se-ecl', from:'sn-esc',   to:'sn-loop',  color:'rgba(135,134,112,.4)', marker:'arr-muted', label:'', dash:'5 4', ret:true },
+    { id:'se-lc',  from:'sn-loop',  to:'sn-class', color:'rgba(13,122,108,.55)',  marker:'arr-teal',  label:'finish_reason=stop' },
+    { id:'se-cok', from:'sn-class', to:'sn-ok',    color:'rgba(42,110,63,.6)',   marker:'arr-green', label:'conf ≥ 0.75' },
+    { id:'se-ces', from:'sn-class', to:'sn-esc2',  color:'rgba(158,43,43,.6)',   marker:'arr-red',   label:'conf < 0.75' },
+  ];
+
+  // The single dot travels this sequence of edges to tell a complete story
+  const SEQUENCE = [
+    { id:'se-is',  dur:650 },
+    { id:'se-sl',  dur:650 },
+    { id:'se-lkb', dur:700 },
+    { id:'se-kbl', dur:600 },
+    { id:'se-lor', dur:700 },
+    { id:'se-orl', dur:600 },
+    { id:'se-ldr', dur:700 },
+    { id:'se-drl', dur:600 },
+    { id:'se-lc',  dur:750 },
+    { id:'se-cok', dur:800 },
+  ];
+
+  function nodeCenter(id, container) {
+    const p = container.getBoundingClientRect();
+    const r = document.getElementById(id).getBoundingClientRect();
+    return { x:r.left-p.left+r.width/2, y:r.top-p.top+r.height/2, top:r.top-p.top, bottom:r.top-p.top+r.height, left:r.left-p.left, right:r.left-p.left+r.width };
+  }
+
+  function addPath(d, stroke, dash, marker, id) {
+    const p = document.createElementNS('http://www.w3.org/2000/svg','path');
+    p.setAttribute('d', d); p.setAttribute('fill', 'none');
+    p.setAttribute('stroke', stroke); p.setAttribute('stroke-width', '1.8');
+    if (dash)   p.setAttribute('stroke-dasharray', dash);
+    if (marker) p.setAttribute('marker-end', `url(#${marker})`);
+    if (id)     p.id = id;
+    svgEl.appendChild(p); return p;
+  }
+
+  function curve(sx, sy, ex, ey) {
+    const my = (sy + ey) / 2;
+    return `M ${sx} ${sy} C ${sx} ${my} ${ex} ${my} ${ex} ${ey}`;
+  }
+
+  let seqDot   = null;
+  let seqRaf   = null;
+  let seqAlive = false;
+
+  function wait(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+  function travelEdge(pathEl, dur) {
+    return new Promise(resolve => {
+      const len = pathEl.getTotalLength();
+      seqDot.setAttribute('opacity', '1');
+      let start = null;
+      function step(ts) {
+        if (!start) start = ts;
+        const pct = Math.min((ts - start) / dur, 1);
+        const pt  = pathEl.getPointAtLength(pct * len);
+        seqDot.setAttribute('cx', pt.x);
+        seqDot.setAttribute('cy', pt.y);
+        if (pct < 1) { seqRaf = requestAnimationFrame(step); }
+        else resolve();
+      }
+      seqRaf = requestAnimationFrame(step);
+    });
+  }
+
+  async function runLoop() {
+    while (seqAlive) {
+      for (const { id, dur } of SEQUENCE) {
+        if (!seqAlive) return;
+        const path = document.getElementById(id);
+        if (!path || !seqDot) { await wait(100); continue; }
+        await travelEdge(path, dur);
+        await wait(130);
+      }
+      if (seqDot) seqDot.setAttribute('opacity', '0');
+      await wait(700);
+    }
+  }
+
+  function build() {
+    if (seqRaf) { cancelAnimationFrame(seqRaf); seqRaf = null; }
+    svgEl.querySelectorAll('path.sme, circle.smd, text.el').forEach(e => e.remove());
+
+    SM_EDGES.forEach(e => {
+      const f = nodeCenter(e.from, smEl);
+      const t = nodeCenter(e.to, smEl);
+      let d;
+      if (e.ret) {
+        const offX = (e.from === 'sn-kb' || e.from === 'sn-order') ? -18 : 18;
+        d = `M ${f.x+offX} ${f.top} C ${f.x+offX} ${(f.top+t.bottom)/2} ${t.x+offX} ${(f.top+t.bottom)/2} ${t.x+offX} ${t.bottom}`;
+      } else {
+        d = curve(f.x, f.bottom, t.x, t.top);
+      }
+      const path = addPath(d, e.color, e.dash || null, e.marker, e.id);
+      path.classList.add('sme');
+      if (e.label) {
+        const len = path.getTotalLength();
+        const mid = path.getPointAtLength(len * .45);
+        const txt = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+        txt.setAttribute('x', mid.x + 6); txt.setAttribute('y', mid.y);
+        txt.setAttribute('class', 'el'); txt.textContent = e.label;
+        svgEl.appendChild(txt);
+      }
+    });
+
+    // Single dot — recreate so position resets cleanly after resize
+    if (seqDot) seqDot.remove();
+    seqDot = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+    seqDot.setAttribute('r', '5');
+    seqDot.setAttribute('fill', '#0d7a6c');
+    seqDot.setAttribute('filter', 'url(#sm-glow)');
+    seqDot.setAttribute('opacity', '0');
+    seqDot.classList.add('smd');
+    svgEl.appendChild(seqDot);
+  }
+
+  window.addEventListener('load', () => setTimeout(() => {
+    build();
+    seqAlive = true;
+    runLoop();
+  }, 150));
+
+  window.addEventListener('resize', () => setTimeout(build, 60));
+})();
+
+/* ══ SCROLL REVEAL ══════════════════════════════════════════════ */
+(function () {
+  const obs = new IntersectionObserver(entries => {
+    entries.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); obs.unobserve(e.target); } });
+  }, { threshold: .06 });
+  document.querySelectorAll('.reveal').forEach(el => obs.observe(el));
+})();
+
+/* ══ EXAMPLE DEMO ═══════════════════════════════════════════════ */
+(function () {
+  const TICKETS = [
+    {
+      steps: [
+        { delay: 350,  step:'started',     msg:'Ticket received: "My order #123 hasn\'t arrived yet"', phase:'recv' },
+        { delay: 720,  step:'tool_call',   msg:'search_kb("order not arrived shipping delay")',         phase:'analyze' },
+        { delay: 1380, step:'tool_result', msg:'↳ KB: Shipping Times — 3-5 business days standard [0.75]' },
+        { delay: 1680, step:'tool_call',   msg:'lookup_order(order_id="#123")' },
+        { delay: 2340, step:'tool_result', msg:'↳ Order #123: status=shipped · carrier=DHL · eta=2026-11-22' },
+        { delay: 2680, step:'tool_call',   msg:'draft_reply(tone="empathetic", key_points=[…])' },
+        { delay: 3340, step:'tool_result', msg:'↳ Draft reply generated successfully' },
+        { delay: 3640, step:'classifying', msg:'Running structured classification…',                   phase:'class' },
+        { delay: 4440, step:'complete',    msg:'Done — confidence: 92% · $0.000142',                   phase:'done' },
+      ],
+      result: { cat:'SHIPPING', pri:'MEDIUM', sent:'FRUSTRATED', urg:'MEDIUM', model:'gpt-4o-mini', cost:'$0.000142', conf:.92, escalate:false, reply:'Your order #123 has been shipped via DHL (tracking: DHL9876543) and is estimated to arrive by November 22nd. Tracking typically updates within 24 hours — please allow a little extra time. We sincerely apologize for any inconvenience.' }
+    },
+    {
+      steps: [
+        { delay: 350,  step:'started',     msg:'Ticket received: "I was charged twice for my subscription"', phase:'recv' },
+        { delay: 720,  step:'tool_call',   msg:'search_kb("duplicate charge billing refund")',               phase:'analyze' },
+        { delay: 1360, step:'tool_result', msg:'↳ KB: Billing FAQ — charges appear within 24–48h [0.80]' },
+        { delay: 1720, step:'tool_call',   msg:'draft_reply(tone="apologetic", key_points=[…])' },
+        { delay: 2420, step:'tool_result', msg:'↳ Draft reply generated' },
+        { delay: 2820, step:'classifying', msg:'Classifying… [confidence 0.68 — below threshold]',           phase:'class' },
+        { delay: 3520, step:'tool_call',   msg:'escalate_human(reason="Billing dispute", urgency="high")' },
+        { delay: 4220, step:'tool_result', msg:'↳ Escalated: ticket added to human review queue' },
+        { delay: 4520, step:'complete',    msg:'Escalated to human — confidence: 68%',                       phase:'done' },
+      ],
+      result: { cat:'BILLING', pri:'HIGH', sent:'ANGRY', urg:'HIGH', model:'gpt-4o-mini', cost:'$0.000198', conf:.68, escalate:true, escalationReason:'Billing dispute requires human verification. Duplicate charge needs manual audit before any refund can be issued.' }
+    },
+    {
+      steps: [
+        { delay: 350,  step:'started',     msg:'Ticket received: "I think my account has been compromised"', phase:'recv' },
+        { delay: 720,  step:'tool_call',   msg:'search_kb("account hacked compromised security")',            phase:'analyze' },
+        { delay: 1320, step:'tool_result', msg:'↳ No highly relevant KB articles [max similarity: 0.42]' },
+        { delay: 1720, step:'classifying', msg:'Analyzing signals… [confidence 0.41 — escalate]',             phase:'class' },
+        { delay: 2420, step:'tool_call',   msg:'escalate_human(reason="Potential account compromise", urgency="high")' },
+        { delay: 3120, step:'tool_result', msg:'↳ Escalated: flagged as security incident — priority queue' },
+        { delay: 3420, step:'complete',    msg:'Escalated (critical) — confidence: 41%',                     phase:'done' },
+      ],
+      result: { cat:'TECHNICAL', pri:'CRITICAL', sent:'ANGRY', urg:'HIGH', model:'gpt-4o-mini', cost:'$0.000089', conf:.41, escalate:true, escalationReason:'Potential account compromise detected. Security incident protocol requires immediate human intervention.' }
+    },
+  ];
+
+  let dSel = 0, dRunning = false, dCursorEl = null;
+
+  document.querySelectorAll('.dtc').forEach((c, i) => {
+    c.addEventListener('click', () => {
+      if (dRunning) return;
+      document.querySelectorAll('.dtc').forEach(x => x.classList.remove('dsel'));
+      c.classList.add('dsel'); dSel = i;
+    });
+  });
+
+  const dRunBtn    = document.getElementById('d-run-btn');
+  const dTlog      = document.getElementById('d-tlog');
+  const drIdle     = document.getElementById('dr-idle');
+  const drData     = document.getElementById('dr-data');
+  const dLiveBadge = document.getElementById('d-live-badge');
+  const D_PHASES   = ['dps-recv','dps-analyze','dps-class','dps-done'];
+
+  function dSetPhase(id) {
+    const idx = D_PHASES.indexOf(id);
+    D_PHASES.forEach((p, i) => {
+      const el = document.getElementById(p);
+      if (el) el.className = 'dps' + (i < idx ? ' ddone' : i === idx ? ' dactive' : '');
+    });
+  }
+
+  function dAddRow(step, msg, delay) {
+    return new Promise(res => setTimeout(() => {
+      const idle = dTlog.querySelector('.dt-idle');
+      if (idle) idle.remove();
+      if (dCursorEl) dCursorEl.remove();
+      const now = new Date();
+      const ts  = `${now.getHours().toString().padStart(2,'0')}:${now.getMinutes().toString().padStart(2,'0')}:${now.getSeconds().toString().padStart(2,'0')}`;
+      const row = document.createElement('div');
+      row.className = `dt-row dt-${step}`;
+      row.innerHTML = `<span class="dt-ts">${ts}</span><span class="dt-msg">${msg}</span>`;
+      dTlog.appendChild(row);
+      requestAnimationFrame(() => row.classList.add('dvis'));
+      dCursorEl = document.createElement('div');
+      dCursorEl.style.cssText = 'padding:.15rem 0;opacity:1';
+      dCursorEl.innerHTML = '<div style="display:grid;grid-template-columns:68px 1fr;gap:.4rem"><span></span><span class="d-cursor"></span></div>';
+      dTlog.appendChild(dCursorEl);
+      dTlog.scrollTop = dTlog.scrollHeight;
+      res();
+    }, delay));
+  }
+
+  async function dRun() {
+    if (dRunning) return;
+    dRunning = true;
+    dRunBtn.disabled = true; dRunBtn.classList.add('dbusy'); dRunBtn.textContent = 'Running…';
+    dTlog.innerHTML = '';
+    drIdle.style.display = 'flex'; drData.classList.remove('dvis');
+    D_PHASES.forEach(p => { const el = document.getElementById(p); if (el) el.className = 'dps'; });
+    dLiveBadge.className = 'd-live-badge dlb-live'; dLiveBadge.textContent = 'Live';
+
+    const tk = TICKETS[dSel];
+    const maxDelay = Math.max(...tk.steps.map(e => e.delay));
+    tk.steps.forEach(e => { if (e.phase) setTimeout(() => dSetPhase('dps-' + e.phase), e.delay); });
+    await Promise.all(tk.steps.map(e => dAddRow(e.step, e.msg, e.delay)));
+    await new Promise(r => setTimeout(r, maxDelay + 280));
+    if (dCursorEl) { dCursorEl.remove(); dCursorEl = null; }
+
+    const res = tk.result;
+    const pct = Math.round(res.conf * 100);
+    const cColor = res.conf >= .75 ? 'var(--green)' : res.conf >= .5 ? 'var(--amber)' : 'var(--red)';
+    const confEl = document.getElementById('drv-conf');
+    confEl.textContent = pct + '%'; confEl.style.color = cColor;
+
+    const priMap = { CRITICAL:'drv', HIGH:'drv', MEDIUM:'dav', LOW:'dgv' };
+    document.getElementById('drv-cat').textContent   = res.cat;
+    document.getElementById('drv-pri').textContent   = res.pri;
+    document.getElementById('drv-pri').className     = `drf-v ${priMap[res.pri]||'dcv'}`;
+    document.getElementById('drv-sent').textContent  = res.sent;
+    document.getElementById('drv-sent').className    = `drf-v ${res.sent==='POSITIVE'?'dgv':res.sent==='ANGRY'?'drv':res.sent==='FRUSTRATED'?'dav':'dcv'}`;
+    document.getElementById('drv-urg').textContent   = res.urg;
+    document.getElementById('drv-urg').className     = `drf-v ${priMap[res.urg]||'dcv'}`;
+    document.getElementById('drv-model').textContent = res.model;
+    document.getElementById('drv-cost').textContent  = res.cost;
+
+    if (res.escalate) {
+      document.getElementById('drv-draft').style.display = 'none';
+      document.getElementById('drv-esc').style.display   = 'block';
+      document.getElementById('drv-esc-txt').textContent = res.escalationReason;
+    } else {
+      document.getElementById('drv-esc').style.display   = 'none';
+      document.getElementById('drv-draft').style.display = 'block';
+      document.getElementById('drv-draft-txt').textContent = res.reply;
+    }
+
+    drIdle.style.display = 'none'; drData.classList.add('dvis');
+    dLiveBadge.className = 'd-live-badge dlb-done'; dLiveBadge.textContent = 'Done';
+    dRunning = false;
+    dRunBtn.disabled = false; dRunBtn.classList.remove('dbusy'); dRunBtn.textContent = '▶ Run Triage';
+  }
+
+  dRunBtn.addEventListener('click', dRun);
+})();
+</script>
+</body>
+</html>

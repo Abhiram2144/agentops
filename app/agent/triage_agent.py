@@ -116,6 +116,7 @@ class TriageAgent:
         events: list[AgentEvent] = []
         total_input_tokens = 0
         total_output_tokens = 0
+        tool_results: dict[str, Any] = {}
         model = settings.llm_primary_model
         start_time = time.monotonic()
 
@@ -191,6 +192,10 @@ class TriageAgent:
 
                 log.info("tool_called", tool=fn_name, ticket_id=ticket_id)
                 await emit("tool_result", {"tool": fn_name, "result": tool_result})
+                try:
+                    tool_results[fn_name] = json.loads(tool_result)
+                except Exception:
+                    pass
 
                 messages.append({  # type: ignore[typeddict-item]
                     "role": "tool",
@@ -292,6 +297,7 @@ class TriageAgent:
             input_tokens=total_input_tokens,
             output_tokens=total_output_tokens,
             cost_usd=cost,
+            tool_results=tool_results,
         )
 
     @staticmethod

@@ -10,6 +10,7 @@ from sqlalchemy import select
 from app.api.deps import CurrentUser, DB
 from app.core.config import settings
 from app.db.models.ticket import HumanQueueEntry, Ticket, TicketStatus
+from app.db.models.user import User
 from app.schemas.ticket import (
     HumanQueueItemResponse,
     TicketCreate,
@@ -53,6 +54,8 @@ async def patch_ticket(ticket_id: uuid.UUID, payload: TicketPatch, user: Current
 
     if payload.status is not None:
         ticket.status = payload.status.value
+    if payload.draft_reply is not None:
+        ticket.draft_reply = payload.draft_reply
     await db.commit()
     await db.refresh(ticket)
     return TicketResponse.model_validate(ticket)
@@ -84,7 +87,7 @@ async def stream_ticket_events(ticket_id: uuid.UUID, user: CurrentUser, db: DB) 
                 try:
                     import json
                     parsed = json.loads(data)
-                    if parsed.get("step") in ("complete", "error"):
+                    if parsed.get("step") in ("done", "error"):
                         break
                 except Exception:
                     pass
@@ -113,3 +116,40 @@ async def list_human_queue(user: CurrentUser, db: DB) -> list[HumanQueueItemResp
         select(HumanQueueEntry).order_by(HumanQueueEntry.created_at.asc()).limit(100)
     )
     return [HumanQueueItemResponse.model_validate(e) for e in result.scalars().all()]
+
+
+@queue_router.get("/tickets", response_model=list[TicketResponse])
+async def list_queue_tickets(user: CurrentUser, db: DB) -> list[TicketResponse]:
+    """Return all human_review / resolved / closed tickets — not filtered by owner."""
+    result = await db.execute(
+        select(Ticket, User.email)
+        .join(User, Ticket.user_id == User.id)
+        .where(Ticket.status.in_([
+            TicketStatus.human_review.value,
+            TicketStatus.resolved.value,
+            TicketStatus.closed.value,
+        ]))
+        .order_by(Ticket.created_at.desc())
+        .limit(100)
+    )
+    rows = result.all()
+    return [
+        TicketResponse.model_validate(ticket).model_copy(update={"customer_email": email})
+        for ticket, email in rows
+    ]
+
+
+@queue_router.patch("/tickets/{ticket_id}", response_model=TicketResponse)
+async def patch_queue_ticket(ticket_id: uuid.UUID, payload: TicketPatch, user: CurrentUser, db: DB) -> TicketResponse:
+    """Update any ticket status/reply regardless of owner — for human reviewers."""
+    result = await db.execute(select(Ticket).where(Ticket.id == ticket_id))
+    ticket = result.scalar_one_or_none()
+    if ticket is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Ticket not found")
+    if payload.status is not None:
+        ticket.status = payload.status.value
+    if payload.draft_reply is not None:
+        ticket.draft_reply = payload.draft_reply
+    await db.commit()
+    await db.refresh(ticket)
+    return TicketResponse.model_validate(ticket)

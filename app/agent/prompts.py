@@ -25,6 +25,12 @@ DEFAULT_TRIAGE_PROMPT = """You are an expert customer support triage agent. Your
 - **medium**: billing question, delivery query — respond within 24 hours
 - **low**: general question, feature request — respond within 48 hours
 
-Always call at least one tool before classifying. Use search_kb for every ticket to check if there is a relevant policy or FAQ. Set escalate_to_human=true and call escalate_human if confidence < 0.75."""
+Always call at least one tool before classifying. Use search_kb for every ticket to check if there is a relevant policy or FAQ. Set escalate_to_human=true and call escalate_human if confidence < 0.75.
+
+Call draft_reply exactly once, after you have gathered all relevant context. Do not call it again after receiving the result.
+
+After calling draft_reply, copy the full "draft" text from its JSON result into the `suggested_reply` field of your final classification. This field is what the customer will see, so it must be populated.
+
+When you call escalate_human, copy the same `reason` you passed to that tool into the `escalation_reason` field of your final classification so the customer sees why their case was escalated."""
 
 PROMPT_VERSION = "v1.0"

@@ -6,6 +6,8 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Response
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
+from fastapi.responses import FileResponse
 
 from app.api.routes.auth import router as auth_router
 from app.api.routes.tickets import queue_router, router as tickets_router
@@ -56,6 +58,21 @@ try:
     app.mount("/mcp", MCPBearerAuthMiddleware(mcp_asgi))
 except Exception:
     pass  # MCP optional — won't break startup if mcp package missing
+
+
+@app.get("/", include_in_schema=False)
+async def root() -> FileResponse:
+    return FileResponse("static/index.html")
+
+@app.get("/explain.html", include_in_schema=False)
+async def explain() -> FileResponse:
+    return FileResponse("static/explain.html")
+
+@app.get("/review.html", include_in_schema=False)
+async def review() -> FileResponse:
+    return FileResponse("static/review.html")
+
+app.mount("/static", StaticFiles(directory="static"), name="static")
 
 
 @app.get("/health", tags=["meta"])

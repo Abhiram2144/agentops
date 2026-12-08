@@ -14,6 +14,7 @@ class TicketCreate(BaseModel):
 class TicketPatch(BaseModel):
     status: TicketStatus | None = None
     assigned_to: str | None = None
+    draft_reply: str | None = None
 
 
 class TicketResponse(BaseModel):
@@ -26,6 +27,8 @@ class TicketResponse(BaseModel):
     sentiment: str | None = None
     confidence: float | None = None
     draft_reply: str | None = None
+    agent_metadata: dict | None = None
+    customer_email: str | None = None
     created_at: datetime
     updated_at: datetime
 
