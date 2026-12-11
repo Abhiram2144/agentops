@@ -20,7 +20,6 @@ from app.agent.prompts import DEFAULT_TRIAGE_PROMPT, PROMPT_VERSION
 from app.agent.schemas import AgentEvent, TicketClassification, TriageResult
 from app.agent.tools.definitions import (
     TOOL_SCHEMAS,
-    draft_reply,
     escalate_human,
     lookup_order,
     search_kb,
@@ -214,7 +213,9 @@ class TriageAgent:
                         "role": "user",
                         "content": (
                             "Based on everything above, produce the final JSON classification. "
-                            "Set escalate_to_human=true and populate escalation_reason if confidence < 0.75."
+                            "For suggested_reply: write a complete, helpful reply to the customer using the actual data you retrieved "
+                            "(order status, ETA, carrier, KB article details — be specific, not generic). "
+                            "Set escalate_to_human=true ONLY if you explicitly called escalate_human during this conversation."
                         ),
                     }],
                     response_format=TicketClassification,
@@ -316,8 +317,6 @@ class TriageAgent:
                 return await lookup_order(**ctx)
             case "search_kb":
                 return await search_kb(**ctx)
-            case "draft_reply":
-                return await draft_reply(**ctx)
             case "escalate_human":
                 return await escalate_human(**ctx)
             case _:

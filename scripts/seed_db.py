@@ -259,7 +259,7 @@ async def seed() -> None:
         await db.commit()
         print(f"KB Articles: {inserted_kb} inserted, {len(KB_ARTICLES) - inserted_kb} already existed")
 
-        # ── Embeddings (optional — requires OPENAI_API_KEY) ───────
+        # ── Embeddings 
         from app.core.config import settings
         api_key = settings.openai_api_key or os.getenv("OPENAI_API_KEY")
         if not api_key:

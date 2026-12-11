@@ -49,31 +49,6 @@ TOOL_SCHEMAS: list[dict[str, Any]] = [
     {
         "type": "function",
         "function": {
-            "name": "draft_reply",
-            "description": "Generate a polished, empathetic reply to send to the customer. Call this after gathering context.",
-            "parameters": {
-                "type": "object",
-                "properties": {
-                    "tone": {
-                        "type": "string",
-                        "enum": ["empathetic", "professional", "apologetic", "informational"],
-                        "description": "Tone of the reply",
-                    },
-                    "key_points": {
-                        "type": "array",
-                        "items": {"type": "string"},
-                        "description": "Main points to address in the reply",
-                    },
-                },
-                "required": ["tone", "key_points"],
-                "additionalProperties": False,
-            },
-            "strict": True,
-        },
-    },
-    {
-        "type": "function",
-        "function": {
             "name": "escalate_human",
             "description": "Escalate this ticket to a human agent. Call when confidence is low or issue is complex.",
             "parameters": {
